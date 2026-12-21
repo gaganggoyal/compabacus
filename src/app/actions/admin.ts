@@ -3,6 +3,7 @@
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { parseStatement } from "@/lib/bank-statement";
 import { assertAdmin } from "@/lib/auth";
 import { encryptPin, hashSecret, randomCode, randomDigits, safeEqual } from "@/lib/crypto";
 import { db, schema } from "@/lib/db";
@@ -85,14 +86,8 @@ export async function markPaidManuallyAction(registrationId: string) {
 
 export type BulkState = { rows?: Awaited<ReturnType<typeof reconcile>>; message?: string; raw?: string };
 
-async function reconcile(raw: string, commit: boolean) {
-  // A narrow export format avoids guessing which numeric column contains the credit.
-  const lines = raw
-    .trim()
-    .toUpperCase()
-    .split(/\r?\n/)
-    .map((l) => l.split(/[,\t]/).map((s) => s.trim()));
-  const refs = lines.map(([ref]) => ref);
+async function reconcile(lines: ReturnType<typeof parseStatement>, approved?: Map<number, { id: string; school: boolean }>) {
+  const refs = lines.map(({ ref }) => ref);
   return db.transaction(async (tx) => {
     const owners = [];
     for (const table of [schema.schools, schema.registrations]) {
@@ -103,23 +98,20 @@ async function reconcile(raw: string, commit: boolean) {
       owners.push(...rows.map((r) => ({ ...r, school: table === schema.schools })));
     }
     const preview = [];
-    for (const fields of lines) {
-      const [ref, direction, amount] = fields;
+    for (const { number, ref, amount, issue: formatIssue } of lines) {
       const matches = owners.filter((o) => o.utr === ref);
       const owner = matches[0];
-      const issue =
-        fields.length !== 3 || !/^[A-Z0-9]{10,22}$/.test(ref)
-          ? "Invalid row"
-          : refs.indexOf(ref) !== refs.lastIndexOf(ref) || matches.length > 1
-            ? "Duplicate reference"
-            : !owner || owner.status !== "submitted"
-              ? "No pending match"
-              : !["CREDIT", "CR"].includes(direction)
-                ? "Not a credit"
-                : !/^\d{1,8}(?:\.\d{1,2})?$/.test(amount) || !owner.fee || Number(amount) !== owner.fee
-                  ? "Amount mismatch"
-                  : "";
-      if (!issue && commit) {
+      let issue = formatIssue;
+      if (!issue) {
+        if (refs.indexOf(ref) !== refs.lastIndexOf(ref) || matches.length > 1) issue = "Duplicate reference";
+        else if (!owner || owner.status !== "submitted") issue = "No pending match";
+        else if (!owner.fee || Number(amount) !== owner.fee) issue = "Amount mismatch";
+      }
+      const prior = approved?.get(number);
+      if (!issue && approved && (prior?.id !== owner.id || prior.school !== owner.school)) {
+        issue = "Match changed. Preview again.";
+      }
+      if (!issue && approved) {
         const table = owner.school ? schema.schools : schema.registrations;
         const update = { paymentStatus: "verified" as const, paymentVerifiedAt: new Date(), paymentNote: null };
         const result = await tx
@@ -129,7 +121,7 @@ async function reconcile(raw: string, commit: boolean) {
         if (!result.rowsAffected) throw Error("Pending payment changed. Preview again.");
         if (owner.school) await tx.update(schema.registrations).set(update).where(eq(schema.registrations.schoolId, owner.id));
       }
-      preview.push({ ref, amount, issue, expected: owner?.fee, id: owner?.id, school: owner?.school });
+      preview.push({ number, ref, amount, issue, expected: owner?.fee, id: owner?.id, school: owner?.school });
     }
     return preview;
   });
@@ -138,9 +130,11 @@ async function reconcile(raw: string, commit: boolean) {
 export async function bulkVerifyAction(prev: BulkState, formData: FormData): Promise<BulkState> {
   await assertAdmin();
   const raw = String(formData.get("utrs") ?? "");
-  if (!raw.trim() || raw.trim().split(/\n/).length > 300) return { message: "Paste 1 to 300 rows." };
+  const lines = parseStatement(raw);
+  if (!lines.length || lines.length > 300) return { message: "Paste 1 to 300 rows." };
   const commit = formData.get("intent") === "commit" && prev.raw === raw;
-  const rows = await reconcile(raw, commit);
+  const approved = commit ? new Map(prev.rows?.filter((r) => !r.issue).map((r) => [r.number, r])) : undefined;
+  const rows = await reconcile(lines, approved);
   if (!commit) return { raw, rows };
   const clean = rows.filter((r) => !r.issue);
   await paymentResultsChanged(clean.map((r) => r.id));

@@ -189,6 +189,9 @@ export function BulkVerifyForm() {
   const rows = state.raw && state.raw !== raw ? [] : (state.rows ?? []);
   return (
     <form action={action} className="space-y-3">
+      <a className="inline-block text-sm font-semibold underline" href="/bulk-verify.csv" download>
+        Download sample CSV (2 rows)
+      </a>
       <textarea
         name="utrs"
         value={raw}
@@ -210,6 +213,7 @@ export function BulkVerifyForm() {
                 <caption>{exception ? "Exceptions · manual review" : "Clean matches"}</caption>
                 <thead>
                   <tr>
+                    <th>Row</th>
                     <th>UTR</th>
                     <th>Amount</th>
                     <th>Expected</th>
@@ -219,6 +223,7 @@ export function BulkVerifyForm() {
                 <tbody>
                   {group.map((r, i) => (
                     <tr key={i}>
+                      <td>{r.number}</td>
                       <td>{r.ref}</td>
                       <td>{r.amount}</td>
                       <td>{r.expected}</td>

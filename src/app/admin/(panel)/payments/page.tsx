@@ -50,7 +50,7 @@ async function Payments() {
       <Card className="p-6">
         <p className="font-display text-lg font-bold">Bulk verify</p>
         <p className="mb-4 mt-1 text-sm text-ink/55">
-          Paste up to 300 bank rows without headings. Use UTR, direction (CREDIT or CR), amount in rupees. Separate columns with commas or tabs.
+          Paste up to 300 bank rows with an optional UTR,Direction,Amount header. Use UTR, direction (CREDIT or CR), amount in rupees. Separate columns with commas or tabs. Quote amounts containing commas.
         </p>
         <BulkVerifyForm />
       </Card>

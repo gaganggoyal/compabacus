@@ -19,7 +19,11 @@ function stub(name: string, exports: object) {
 }
 stub("server-only", {});
 stub("next/cache", { refresh: () => {} });
-stub("@/lib/auth", { currentSchool: async () => ({ id: "school" }), assertAdmin: async () => {}, currentStudent: async () => ({ id: "0" }) });
+stub("@/lib/auth", {
+  currentSchool: async () => ({ id: "school" }),
+  assertAdmin: async () => {},
+  currentStudent: async () => ({ id: "0" }),
+});
 stub("@/lib/email/notify", { notifyRegistrations: () => {}, notifySchool: () => {}, notifyExamSubmitted: () => notices++ });
 const load = require;
 const { db, schema } = load("@/lib/db") as typeof import("@/lib/db");
@@ -154,4 +158,51 @@ test("school preview preserves line numbers, warns on discarded contacts and ski
   assert.match(preview![1].warning, /Mobile discarded, Email discarded/);
   assert.equal(preview?.[2].error, "Duplicate student");
   assert.equal((await db.query.registrations.findMany()).length, 110);
+});
+
+test("bank CSV accepts quoted exact credits, reports physical row numbers and rejects ambiguous inputs", async () => {
+  const fd = new FormData();
+  fd.set(
+    "utrs",
+    [
+      '\ufeff"UTR","Direction","Amount"',
+      "",
+      '"500000000005", "cr", "₹ 499.00"   ',
+      '600000000000,CREDIT,"INR 9,999.00"',
+      "500000000006,DR,499",
+      "500000000007,CR,4,99",
+      '500000000008,CR,"4,99"',
+      "500000000009,CR,499.01",
+      "500000000010,CR,499 INR",
+      '"500000000010",CREDIT,₹499',
+      "500000000011,CR,-499",
+      "500000000012,CR,499.001",
+      "500000000013,CR,1,499",
+    ].join("\r\n"),
+  );
+  const preview = await bulkVerifyAction({}, fd);
+  assert.deepEqual(
+    preview.rows?.filter((r) => !r.issue).map((r) => r.number),
+    [3, 4],
+  );
+  assert.match(preview.rows![3].issue, /UTR,Direction,Amount/);
+  assert.equal((await db.query.schools.findFirst())?.paymentStatus, "submitted");
+  fd.set("intent", "commit");
+  assert.match((await bulkVerifyAction(preview, fd)).message!, /^2 verified/);
+  assert.equal((await db.query.schools.findFirst())?.paymentStatus, "verified");
+  assert.match((await bulkVerifyAction(preview, fd)).message!, /^0 verified/);
+  for (const header of ["UTR,Direction,Balance", '"bad quote']) {
+    fd.set("utrs", header + "\n500000000006,CR,499");
+    assert.ok((await bulkVerifyAction({}, fd)).rows?.every((r) => r.issue));
+  }
+});
+
+test("a preview exception cannot turn into a new approval at commit time", async () => {
+  const fd = new FormData();
+  fd.set("utrs", "700000000014,CR,499");
+  const preview = await bulkVerifyAction({}, fd);
+  assert.equal(preview.rows?.[0].issue, "No pending match");
+  await db.update(schema.registrations).set({ utr: "700000000014" }).where(eq(schema.registrations.id, "14"));
+  fd.set("intent", "commit");
+  assert.match((await bulkVerifyAction(preview, fd)).message!, /^0 verified/);
 });
