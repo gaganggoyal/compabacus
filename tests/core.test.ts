@@ -58,3 +58,16 @@ test("strict calendar and inclusive age bounds for both flows", () => {
   assert.equal(parseDob("31/02/2020"), null);
   assert.equal(parseDob("29/02/2020"), "2020-02-29");
 });
+
+import { classSlug, resolveGrade } from "@/lib/practice";
+test("all 15 challenge and mock classes round trip to editable registration", () => {
+  assert.equal(GRADES.length, 15);
+  for (const grade of GRADES) {
+    assert.equal(resolveGrade(classSlug(grade)), grade);
+    assert.equal(resolveGrade(grade.id), grade);
+    const q = generatePaper(grade.id, grade.paper, 2026).sections[0].questions[0];
+    assert.equal(q.kind, "addsub");
+    assert.equal(q.options.length, 4);
+  }
+  assert.equal(resolveGrade("class-13"), undefined);
+});

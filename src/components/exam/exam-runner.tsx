@@ -27,7 +27,7 @@ export type RunnerProps = {
   storageKey: string;
   trackFocus?: boolean;
   onSave?: SaveFn;
-  onSubmit: (answers: Answers, focusLosses: number, seq: number) => Promise<void> | void;
+  onSubmit: (answers: Answers, focusLosses: number, seq: number, times: Record<string, number>) => Promise<void> | void;
 };
 
 type Item = { sectionIndex: number; q: ClientQuestion; n: number };
@@ -86,20 +86,33 @@ export function ExamRunner(props: RunnerProps) {
   const section = paper.sections[current.sectionIndex];
   const answeredCount = items.filter((it) => (answers[it.q.id] ?? "") !== "").length;
 
+  const times = useRef<Record<string, number>>({});
+  const entered = useRef(0);
+  const recordTime = useCallback(() => {
+    const end = performance.now();
+    times.current[section.id] = (times.current[section.id] ?? 0) + Math.max(0, end - entered.current);
+    entered.current = end;
+  }, [section.id]);
+  useEffect(() => {
+    entered.current = performance.now();
+    return recordTime;
+  }, [recordTime]);
+
   const doSubmit = useCallback(async () => {
     if (submitted.current) return;
     submitted.current = true;
     setSubmitting(true);
     setConfirm(false);
     try {
-      await onSubmit(answersRef.current, lossesRef.current, seq.current);
+      recordTime();
+      await onSubmit(answersRef.current, lossesRef.current, seq.current, { ...times.current });
     } catch {
       submitted.current = false;
       setSubmitting(false);
       setWarn("Could not submit — check your internet and press Submit again. Your answers are saved on this device.");
     }
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  }, [onSubmit]);
+  }, [onSubmit, recordTime]);
 
   // Clock
   useEffect(() => {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import {resolveGrade} from "@/lib/practice";
 import { PracticeClient } from "@/components/exam/practice-client";
 import { Eyebrow } from "@/components/ui";
 
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 /** Lets links like /practice?class=C3 open with that class already selected. */
 async function WithClass({ searchParams }: { searchParams: PageProps<"/practice">["searchParams"] }) {
   const { class: grade } = await searchParams;
-  return <PracticeClient initialGrade={typeof grade === "string" ? grade : undefined} />;
+  return <PracticeClient initialGrade={resolveGrade(grade)?.id} />;
 }
 
 export default function PracticePage({ searchParams }: PageProps<"/practice">) {

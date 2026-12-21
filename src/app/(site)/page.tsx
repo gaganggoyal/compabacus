@@ -17,7 +17,6 @@ import {
   QrCode,
   School,
   ShieldCheck,
-  Smartphone,
   Sparkles,
   Ticket,
   Trophy,
@@ -25,13 +24,16 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AbacusArt, WhatsAppIcon, whatsappLink } from "@/components/brand";
+import { WhatsAppIcon, whatsappLink } from "@/components/brand";
 import { Countdown } from "@/components/countdown";
 import { JsonLd } from "@/components/json-ld";
 import { OfferCountdown } from "@/components/offer-countdown";
 import { OfferBadge, PriceTag } from "@/components/pricing";
 import { SlotPicker } from "@/components/slots/slot-picker";
-import { StickyCta } from "@/components/sticky-cta";
+import { SampleViewer } from "@/components/sample-viewer";
+import { Challenge } from "@/components/challenge";
+import { classSlug } from "@/lib/practice";
+import { generatePaper } from "@/lib/exam/generator";
 import { Badge, Card, SectionTitle, btn, cn } from "@/components/ui";
 import { pricing, prizes, schedule, site, slotRules, toppersReward } from "@/lib/config";
 import { DURATION_MINUTES, GRADES, STAGES, totalQuestions } from "@/lib/exam/papers";
@@ -43,7 +45,11 @@ import { availabilitySnapshot } from "@/lib/slots-server";
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const STEPS = [
-  { icon: Sparkles, title: "Register in 2 minutes", text: "Parent fills one simple form and sets a 6-digit PIN. You get a Registration Number instantly." },
+  {
+    icon: Sparkles,
+    title: "Register in 2 minutes",
+    text: "Parent fills one simple form and sets a 6-digit PIN. You get a Registration Number instantly.",
+  },
   { icon: QrCode, title: "Pay by UPI QR", text: "Scan with GPay, PhonePe, Paytm or any UPI app, then enter the 12-digit UPI reference." },
   { icon: CalendarClock, title: "Book your exam slot", text: "Pick a one-hour slot in December: weekday evenings, or more choice at weekends." },
   { icon: Brain, title: "Practise for free", text: "Unlimited mock tests for your class, with instant scores and answer review." },
@@ -52,14 +58,30 @@ const STEPS = [
     title: "Take the exam in your slot",
     text: `One sitting of ${DURATION_MINUTES.min}–${DURATION_MINUTES.max} minutes on a phone, tablet or laptop. Missed your slot? Book another.`,
   },
-  { icon: PartyPopper, title: "Winners on New Year's Day", text: "Results go live at midnight on 1 Jan 2027. Every child gets a verified e-certificate, and each class topper wins a surprise gift voucher." },
+  {
+    icon: PartyPopper,
+    title: "Winners on New Year's Day",
+    text: "Results go live at midnight on 1 Jan 2027. Every child gets a verified e-certificate, and each class topper wins a surprise gift voucher.",
+  },
 ];
 
 const FAIR = [
-  { icon: Sparkles, title: "A unique paper for every child", text: "Same difficulty, different numbers — so answers can't be shared during the month." },
-  { icon: Clock, title: "Server-timed, auto-submitted", text: "The clock runs on our server. Answers autosave every few seconds, even if the internet drops." },
+  {
+    icon: Sparkles,
+    title: "A unique paper for every child",
+    text: "Same difficulty, different numbers — so answers can't be shared during the month.",
+  },
+  {
+    icon: Clock,
+    title: "Server-timed, auto-submitted",
+    text: "The clock runs on our server. Answers back up on this device and sync when connected.",
+  },
   { icon: Eye, title: "Focus tracking", text: "Leaving the exam screen is recorded. Repeated switching is reviewed before results." },
-  { icon: ShieldCheck, title: "Transparent ranking", text: "Highest score wins; ties are broken by the shorter time taken. Every certificate has a QR to verify." },
+  {
+    icon: ShieldCheck,
+    title: "Transparent ranking",
+    text: "Highest score wins, followed by shorter time and earlier submission. Every certificate has a QR to verify.",
+  },
 ];
 
 const FAQ = [
@@ -142,7 +164,7 @@ export default async function Home() {
         priceCurrency: "INR",
         availability: "https://schema.org/InStock",
         url: `${site.url}/register`,
-        ...(price.offerLive ? { validThrough: new Date(OFFER_END-1).toISOString() } : {}),
+        ...(price.offerLive ? { validThrough: new Date(OFFER_END - 1).toISOString() } : {}),
       },
       {
         "@type": "Offer",
@@ -151,7 +173,7 @@ export default async function Home() {
         priceCurrency: "INR",
         availability: "https://schema.org/InStock",
         url: `${site.url}/schools/register`,
-        ...(price.offerLive ? { validThrough: new Date(OFFER_END-1).toISOString() } : {}),
+        ...(price.offerLive ? { validThrough: new Date(OFFER_END - 1).toISOString() } : {}),
       },
     ],
   };
@@ -180,8 +202,8 @@ export default async function Home() {
               <span className="gold-text animate-shine">{site.shortName}</span> {site.event}
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-indigo-100/80 sm:text-xl">
-              India&apos;s online abacus competition for every child: a paper for each class, an exam slot you pick in December, and winners crowned on{" "}
-              <span className="font-semibold text-white">New Year&apos;s Day</span>.
+              India&apos;s online abacus competition for every child: a paper for each class, an exam slot you pick in December, and winners crowned
+              on <span className="font-semibold text-white">New Year&apos;s Day</span>.
             </p>
             <a
               href="#awards"
@@ -209,12 +231,15 @@ export default async function Home() {
                 <School className="h-4 w-4" /> Register a school
               </Link>
             </div>
-            <Link href="/practice" className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-100/80 hover:text-white">
-              Not sure yet? Try a free mock test <ArrowRight className="h-4 w-4" />
-            </Link>
           </div>
           <div className="relative mx-auto w-full max-w-md lg:max-w-none">
-            <AbacusArt className="mx-auto max-w-[30rem]" />
+            <Challenge
+              sums={GRADES.map((g) => {
+                const q = generatePaper(g.id, g.paper, 2026).sections[0].questions[0];
+                if (q.kind !== "addsub") throw Error("Expected an opening sum");
+                return { id: g.id, slug: classSlug(g), label: g.label, rows: q.rows, options: q.options, answer: q.answer };
+              })}
+            />
           </div>
         </div>
         <div className="relative border-t border-white/10 bg-white/[0.03]">
@@ -287,7 +312,14 @@ export default async function Home() {
               </div>
               <OfferBadge plan="individual" offerLive={price.offerLive} className="mt-4 self-start" />
               <ul className="mt-6 flex-1 space-y-3 text-[15px]">
-                {["One exam attempt in the slot you pick", "Class-wise paper and ranking", "Unlimited free mock tests", "QR-verified e-certificate", "Surprise gift voucher for every class topper", "Results on 1 January 2027"].map((x) => (
+                {[
+                  "One exam attempt in the slot you pick",
+                  "Class-wise paper and ranking",
+                  "Unlimited free mock tests",
+                  "QR-verified e-certificate",
+                  "Surprise gift voucher for every class topper",
+                  "Results on 1 January 2027",
+                ].map((x) => (
                   <li key={x} className="flex items-start gap-2.5">
                     <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> {x}
                   </li>
@@ -314,7 +346,13 @@ export default async function Home() {
                 </div>
                 <OfferBadge plan="school" offerLive={price.offerLive} dark className="mt-4 self-start" />
                 <ul className="mt-6 flex-1 space-y-3 text-[15px] text-indigo-50/90">
-                  {["Any number of students, Nursery–Class 12", "Add a whole class list from Excel", "Print login slips with PINs", "Book slots for whole classes", "School dashboard with every result"].map((x) => (
+                  {[
+                    "Any number of students, Nursery–Class 12",
+                    "Add a whole class list from Excel",
+                    "Print login slips with PINs",
+                    "Book slots for whole classes",
+                    "School dashboard with every result",
+                  ].map((x) => (
                     <li key={x} className="flex items-start gap-2.5">
                       <Check className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" /> {x}
                     </li>
@@ -344,7 +382,9 @@ export default async function Home() {
         <div className="mt-12">
           <SlotPicker counts={avail.counts} asOf={avail.asOf} />
         </div>
-        <p className="mt-5 text-sm text-ink/55">You book your slot after registering and paying. Missed it on the day? Simply book another open slot.</p>
+        <p className="mt-5 text-sm text-ink/55">
+          You book your slot after registering and paying. Missed it on the day? Simply book another open slot.
+        </p>
       </section>
 
       {/* FORMAT */}
@@ -374,7 +414,8 @@ export default async function Home() {
               </div>
             ))}
           </div>
-          <Card className="mt-8 overflow-hidden">
+          <details className="mt-8 overflow-hidden rounded-3xl bg-white">
+            <summary className="cursor-pointer p-5 font-display text-xl font-bold">Compare all 15 classes</summary>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[36rem] text-left text-sm">
                 <thead className="bg-ink text-xs uppercase tracking-wider text-indigo-100/80">
@@ -397,7 +438,7 @@ export default async function Home() {
                 </tbody>
               </table>
             </div>
-          </Card>
+          </details>
         </div>
       </section>
 
@@ -453,6 +494,7 @@ export default async function Home() {
             }
             sub="The top 3 in every class are crowned, every class topper wins a surprise gift voucher, high scorers earn Distinction and Merit, and every participant gets a verified e-certificate."
           />
+          <SampleViewer />
           <div className="mt-14 grid gap-5 md:grid-cols-4">
             {prizes.map((p, i) => (
               <div
@@ -484,8 +526,8 @@ export default async function Home() {
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-300">Surprise reward for toppers</p>
               <p className="mt-1.5 font-display text-2xl font-bold text-balance">A gift voucher for the topper of every class</p>
               <p className="mt-2 max-w-3xl text-sm leading-relaxed text-indigo-100/75">
-                The Champion of each of the 15 classes, Nursery to Class 12, also wins a surprise gift voucher, sent after the results. Which
-                one? That stays a secret until results day!
+                The Champion of each of the 15 classes, Nursery to Class 12, also wins a surprise gift voucher, sent after the results. Which one?
+                That stays a secret until results day!
               </p>
             </div>
             <Ticket className="hidden h-16 w-16 shrink-0 text-amber-300/40 lg:block" />
@@ -506,11 +548,30 @@ export default async function Home() {
           </div>
           <ol className="relative space-y-8 border-l-2 border-dashed border-indigo-200 pl-8">
             {[
-              { icon: Sparkles, d: "Open now", t: "Registrations, slot booking & free mock tests", x: `Register for ${fee} and start practising immediately.` },
-              ...(price.offerLive ? [{ icon: IndianRupee, d: `${OFFER_END_LABEL}`, t: "Launch offer ends", x: `After this, registration costs ${rupees(pricing.individual.regular)} (schools ${rupees(pricing.school.regular)}).` }] : []),
+              {
+                icon: Sparkles,
+                d: "Open now",
+                t: "Registrations, slot booking & free mock tests",
+                x: `Register for ${fee} and start practising immediately.`,
+              },
+              ...(price.offerLive
+                ? [
+                    {
+                      icon: IndianRupee,
+                      d: `${OFFER_END_LABEL}`,
+                      t: "Launch offer ends",
+                      x: `After this, registration costs ${rupees(pricing.individual.regular)} (schools ${rupees(pricing.school.regular)}).`,
+                    },
+                  ]
+                : []),
               { icon: CalendarDays, d: "1 Dec 2026", t: "First exam slots", x: "Take your one timed attempt in the slot you booked." },
               { icon: Hourglass, d: "31 Dec 2026", t: "Last exam slots", x: "Book early: popular evening and weekend slots fill first." },
-              { icon: PartyPopper, d: "1 Jan 2027, 12:00 AM", t: "Winners announced", x: "Results, Hall of Fame and certificates go live. Toppers' gift vouchers are sent soon after." },
+              {
+                icon: PartyPopper,
+                d: "1 Jan 2027, 12:00 AM",
+                t: "Winners announced",
+                x: "Results, Hall of Fame and certificates go live. Toppers' gift vouchers are sent soon after.",
+              },
             ].map((s) => (
               <li key={s.t} className="relative">
                 <span className="absolute -left-[3.05rem] grid h-9 w-9 place-items-center rounded-full bg-indigo-600 text-white ring-4 ring-cream">
@@ -548,41 +609,19 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* LAUNCH OFFER / SCHOOLS */}
-      <section className="container-x py-24">
-        <div className="grid items-center gap-10 rounded-[2.5rem] bg-gradient-to-br from-indigo-600 to-violet-700 p-8 text-white sm:p-14 lg:grid-cols-[1.3fr_1fr]">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-300">{price.offerLive ? `Why ${fee}?` : "Bring your school"}</p>
-            <h2 className="mt-3 font-display text-3xl font-bold text-balance sm:text-4xl">
-              {price.offerLive ? "Talent shouldn't depend on an expensive entry fee." : "One fee for your whole school."}
-            </h2>
-            <p className="mt-4 max-w-xl text-lg text-indigo-100/85">
-              {price.offerLive
-                ? `For our first edition, every registration made by ${OFFER_END_LABEL} costs ${fee} instead of ${rupees(pricing.individual.regular)}, so every child, from big cities to small towns, can test their skills on a national stage. Same exam, same certificate, same chance to be Champion.`
-                : `Schools register any number of students for ${rupees(price.school)}, add a class list in seconds and book slots for whole classes.`}
-            </p>
-          </div>
-          <div className="rounded-3xl bg-white/10 p-6 ring-1 ring-white/20 backdrop-blur">
-            <ul className="space-y-4 text-[15px]">
-              {[
-                { icon: IndianRupee, t: price.offerLive ? `${fee} per child until ${OFFER_END_LABEL}` : `${fee} per child, one time` },
-                { icon: School, t: `Schools: ${rupees(price.school)} for unlimited students` },
-                { icon: QrCode, t: "Pay with any UPI app via QR" },
-                { icon: Smartphone, t: "Works on phone, tablet & laptop" },
-                { icon: BadgeCheck, t: "QR-verified e-certificate included" },
-              ].map((x) => (
-                <li key={x.t} className="flex items-center gap-3">
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/15">
-                    <x.icon className="h-4 w-4" />
-                  </span>
-                  {x.t}
-                </li>
-              ))}
-            </ul>
-            <Link href="/register" className={cn(btn("gold", "lg"), "mt-6 w-full")}>
-              Register now
-            </Link>
-          </div>
+      <section className="container-x pb-16">
+        <div className="rounded-3xl bg-indigo-50 p-8">
+          <h2 className="font-display text-2xl font-bold">How we check your payment</h2>
+          <p className="mt-3 max-w-3xl">
+            Our team manually matches the UPI reference and exact amount against the bank credit, usually within 24 hours. Once you submit the
+            reference you can book a slot and sit the exam. Verification is required for ranking.
+          </p>
+          <p className="mt-3">
+            <a className="font-bold text-indigo-700 underline" href={whatsappLink()}>
+              Contact support
+            </a>{" "}
+            with your registration number and UTR. Allow up to 24 hours for a reply. Never send a PIN or OTP.
+          </p>
         </div>
       </section>
 
@@ -599,7 +638,10 @@ export default async function Home() {
           <div className="grid gap-4 sm:grid-cols-2">
             {site.founders.map((f) => (
               <div key={f.name} className="flex items-center gap-4 rounded-3xl bg-white p-6 ring-1 ring-ink/8">
-                <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-ink font-display text-2xl font-bold text-amber-300" aria-hidden>
+                <span
+                  className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-ink font-display text-2xl font-bold text-amber-300"
+                  aria-hidden
+                >
                   {f.name[0]}
                 </span>
                 <div>
@@ -617,7 +659,7 @@ export default async function Home() {
         <div className="grid gap-12 lg:grid-cols-[1fr_1.5fr]">
           <div>
             <SectionTitle eyebrow="FAQ" title="Questions parents ask us" />
-            <p className="mt-4 text-ink/60">Can&apos;t find your answer? We reply quickly on WhatsApp.</p>
+            <p className="mt-4 text-ink/60">Can&apos;t find your answer? Ask us on WhatsApp.</p>
             <a href={whatsappLink()} target="_blank" rel="noopener noreferrer" className={cn(btn("outline"), "mt-6")}>
               <WhatsAppIcon className="text-emerald-500" /> Chat on WhatsApp
             </a>
@@ -635,31 +677,6 @@ export default async function Home() {
           </div>
         </div>
       </section>
-
-      {/* FINAL CTA */}
-      <section className="relative overflow-hidden bg-ink py-20 text-white">
-        <div className="grain absolute inset-0" />
-        <div className="container-x relative flex flex-col items-center text-center">
-          <Trophy className="h-12 w-12 text-amber-300" />
-          <h2 className="mt-6 max-w-2xl font-display text-4xl font-extrabold text-balance sm:text-5xl">
-            Will your child be a {site.shortName} Champion?
-          </h2>
-          <div className="mt-6">
-            <PriceTag plan="individual" offerLive={price.offerLive} size="md" dark />
-          </div>
-          {price.offerLive && <OfferCountdown dark className="mt-3 justify-center" />}
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link href="/register" className={btn("gold", "lg")}>
-              Register · {fee}
-            </Link>
-            <Link href="/practice" className={btn("light", "lg")}>
-              Free mock test
-            </Link>
-          </div>
-        </div>
-      </section>
-      <div className="h-20 lg:hidden" aria-hidden />
-      <StickyCta />
     </>
   );
 }

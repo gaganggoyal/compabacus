@@ -37,6 +37,7 @@ import { AWARD_META, fmtDate, fmtDateTime, fmtDuration } from "@/lib/format";
 import { rupees } from "@/lib/pricing";
 import { resultsLive } from "@/lib/results";
 import { calendarLink, slotAt, slotDay, slotHours, slotLabel, slotTime } from "@/lib/slots";
+import {Readiness} from "@/components/readiness";
 import { type ExamGate, examGate, freshAttempt } from "@/lib/student-view";
 
 export const metadata: Metadata = { title: "My dashboard" };
@@ -124,6 +125,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/dashboard
         <div className="space-y-6">
           {live && attempt && <ResultCard attempt={attempt} fromSchool={!!reg.schoolId} />}
           <ExamCard reg={reg} attempt={attempt} gate={gate} live={live} />
+          {!attempt && <Readiness/>}
           <PaymentCard reg={reg} schoolName={school?.name} />
         </div>
         <div className="space-y-6">

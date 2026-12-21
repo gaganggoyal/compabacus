@@ -3,6 +3,7 @@
 import { Check, Clock, RotateCcw, Timer, X, Zap } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { classSlug } from "@/lib/practice";
 import { useIndividualPrice } from "@/components/offer-countdown";
 import { btn, cn } from "@/components/ui";
 import { type Answers, type Paper, type Question, generatePaper, normaliseAnswer, scorePaper, toClientPaper } from "@/lib/exam/generator";
@@ -11,7 +12,7 @@ import { fmtDuration } from "@/lib/format";
 import { ExamRunner } from "./exam-runner";
 
 type Run = { paper: Paper; grade: Grade; quick: boolean; startedAt: number; deadline: number; key: string };
-type Done = Run & { answers: Answers; finishedAt: number };
+type Done = Run & { times: Record<string, number>; answers: Answers; finishedAt: number };
 
 function newRun(grade: Grade, spec: PaperSpec, quick: boolean): Run {
   const seed = Math.floor(Math.random() * 2 ** 31);
@@ -26,8 +27,8 @@ function newRun(grade: Grade, spec: PaperSpec, quick: boolean): Run {
   };
 }
 
-function finish(run: Run, answers: Answers): Done {
-  return { ...run, answers, finishedAt: Math.min(Date.now(), run.deadline) };
+function finish(run: Run, answers: Answers, times: Record<string, number>): Done {
+  return { ...run, times, answers, finishedAt: Math.min(Date.now(), run.deadline) };
 }
 
 export function PracticeClient({ initialGrade }: { initialGrade?: string }) {
@@ -54,8 +55,8 @@ export function PracticeClient({ initialGrade }: { initialGrade?: string }) {
         deadline={run.deadline}
         serverNow={run.startedAt}
         storageKey={run.key}
-        onSubmit={(answers) => {
-          setDone(finish(run, answers));
+        onSubmit={(answers, _losses, _seq, times) => {
+          setDone(finish(run, answers, times));
           setRun(null);
           window.scrollTo({ top: 0 });
         }}
@@ -84,7 +85,9 @@ export function PracticeClient({ initialGrade }: { initialGrade?: string }) {
                     aria-pressed={g.id === gradeId}
                     className={cn(
                       "rounded-2xl px-3 py-3 text-center font-display text-[15px] font-bold ring-1 transition",
-                      g.id === gradeId ? "bg-indigo-600 text-white ring-indigo-600 shadow-lg shadow-indigo-600/20" : "bg-white text-ink ring-ink/10 hover:ring-ink/30",
+                      g.id === gradeId
+                        ? "bg-indigo-600 text-white ring-indigo-600 shadow-lg shadow-indigo-600/20"
+                        : "bg-white text-ink ring-ink/10 hover:ring-ink/30",
                     )}
                   >
                     {g.label}
@@ -104,7 +107,10 @@ export function PracticeClient({ initialGrade }: { initialGrade?: string }) {
                 key={m}
                 type="button"
                 onClick={() => setMode(m)}
-                className={cn("rounded-xl px-3 py-2.5 text-sm font-bold transition", mode === m ? "bg-white text-ink" : "text-white/70 hover:text-white")}
+                className={cn(
+                  "rounded-xl px-3 py-2.5 text-sm font-bold transition",
+                  mode === m ? "bg-white text-ink" : "text-white/70 hover:text-white",
+                )}
               >
                 {m === "quick" ? "Quick practice" : "Full mock"}
               </button>
@@ -150,6 +156,14 @@ function PracticeResult({ done, onRetry, onChange }: { done: Done; onRetry: () =
   const price = useIndividualPrice();
   const { score, max, bySection } = scorePaper(done.paper, done.answers);
   const pct = max ? Math.round((score / max) * 100) : 0;
+  const slug = classSlug(done.grade);
+  const share = `Scored ${score}/${max} in ${done.grade.label} Abacus Mock on Kudos Cup — try yours free https://kudoscup.com/practice?class=${slug}`;
+  const stats = done.paper.sections.map((s) => {
+    const { correct, total } = bySection[s.id];
+    const answered = s.questions.filter((q) => done.answers[q.id] != null).length;
+    return { ...s, accuracy: correct / total, speed: answered ? ((done.times[s.id] ?? 0) / answered / 1000).toFixed(1) : null };
+  });
+  const weakest = stats.reduce((a, b) => (a.accuracy <= b.accuracy ? a : b));
   const message =
     pct >= 90
       ? "Outstanding! You're Champion material."
@@ -181,23 +195,41 @@ function PracticeResult({ done, onRetry, onChange }: { done: Done; onRetry: () =
           <button type="button" onClick={onChange} className={btn("light")}>
             Change class
           </button>
-          <Link href="/register" className={btn("light")}>
+          <Link href={`/register?class=${slug}`} className={btn("light")}>
             Register for the real exam · {price}
           </Link>
         </div>
       </div>
 
       <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {done.paper.sections.map((s) => (
+        {stats.map((s) => (
           <div key={s.id} className="rounded-2xl bg-white p-4 ring-1 ring-ink/8">
             <p className="text-xs font-bold uppercase tracking-wider text-ink/45">{s.title}</p>
             <p className="mt-1 font-display text-2xl font-bold tabular-nums">
               {bySection[s.id].correct}/{bySection[s.id].total}
             </p>
+            <p className="text-sm">
+              {Math.round(s.accuracy * 100)}% correct · {s.speed ? s.speed + " s per answer" : "No answers"}
+            </p>
           </div>
         ))}
       </div>
 
+      <div className="mt-6 rounded-2xl bg-indigo-50 p-5">
+        <p>
+          {score === max
+            ? "Perfect paper! Try another round for speed."
+            : `Practise ${weakest.title} next. Review the missed answers below, then try a new set.`}
+        </p>
+        <a
+          className={cn(btn("primary", "sm"), "mt-3")}
+          href={"https://wa.me/?text=" + encodeURIComponent(share)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Share score on WhatsApp
+        </a>
+      </div>
       <h2 className="mt-10 font-display text-xl font-bold">Answer review</h2>
       <div className="mt-4 divide-y divide-ink/8 overflow-hidden rounded-3xl bg-white ring-1 ring-ink/8">
         {done.paper.sections.flatMap((s) =>

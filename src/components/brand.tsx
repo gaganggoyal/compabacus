@@ -31,64 +31,6 @@ export function Logo({ dark, className }: { dark?: boolean; className?: string }
   );
 }
 
-const ROWS = [
-  { beads: ["#f59e0b", "#f59e0b", "#f59e0b"], slide: 46, delay: "0s" },
-  { beads: ["#818cf8", "#818cf8", "#818cf8", "#818cf8"], slide: 34, delay: "0.6s" },
-  { beads: ["#f43f5e", "#f43f5e"], slide: 58, delay: "1.2s" },
-  { beads: ["#34d399", "#34d399", "#34d399"], slide: 40, delay: "1.8s" },
-  { beads: ["#38bdf8", "#38bdf8", "#38bdf8", "#38bdf8"], slide: 30, delay: "2.4s" },
-];
-
-/** Animated abacus illustration for the hero. Pure CSS animation, no JS. */
-export function AbacusArt({ className }: { className?: string }) {
-  return (
-    <div className={cn("relative", className)} aria-hidden>
-      <div className="relative rounded-[2.2rem] bg-gradient-to-br from-amber-700 via-amber-800 to-amber-950 p-3 shadow-2xl shadow-black/40 ring-1 ring-white/10">
-        <div className="rounded-[1.6rem] bg-gradient-to-b from-[#1d1850] to-[#120f33] px-5 py-6 ring-1 ring-black/40 sm:px-7">
-          <div className="space-y-5">
-            {ROWS.map((row, i) => (
-              <div key={i} className="relative flex h-9 items-center">
-                <div className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-gradient-to-r from-amber-200/70 via-amber-100/90 to-amber-200/70" />
-                <div
-                  className="relative flex animate-bead gap-[3px]"
-                  style={{ ["--slide" as string]: `${row.slide}px`, animationDelay: row.delay }}
-                >
-                  {row.beads.map((c, j) => (
-                    <span
-                      key={j}
-                      className="block h-9 w-11 rounded-[50%] shadow-[inset_-4px_-6px_10px_rgba(0,0,0,0.35),inset_4px_5px_8px_rgba(255,255,255,0.35)]"
-                      style={{ background: c }}
-                    />
-                  ))}
-                </div>
-                <div className="relative ml-auto flex gap-[3px] opacity-90">
-                  {Array.from({ length: 5 - row.beads.length + 1 }).map((_, j) => (
-                    <span
-                      key={j}
-                      className="block h-9 w-11 rounded-[50%] bg-white/85 shadow-[inset_-4px_-6px_10px_rgba(0,0,0,0.25),inset_4px_5px_8px_rgba(255,255,255,0.6)]"
-                    />
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-      <div className="absolute -top-6 right-0 animate-float sm:-right-4 rounded-2xl bg-white px-4 py-3 shadow-xl [--r:6deg]">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-ink/50">Flash round</p>
-        <p className="font-display text-3xl font-extrabold text-indigo-600 tabular-nums">+ 47</p>
-      </div>
-      <div
-        className="absolute -bottom-7 left-0 animate-float sm:-left-5 rounded-2xl bg-ink px-4 py-3 text-white shadow-xl ring-1 ring-white/10 [--r:-5deg]"
-        style={{ animationDelay: "1.5s" }}
-      >
-        <p className="text-[10px] font-bold uppercase tracking-widest text-amber-300">Champion</p>
-        <p className="font-display text-xl font-bold">60 / 60 · 7m 12s</p>
-      </div>
-    </div>
-  );
-}
-
 export function WhatsAppIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={cn("h-5 w-5", className)} fill="currentColor" aria-hidden>

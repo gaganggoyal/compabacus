@@ -4,6 +4,7 @@ import fontkit from "@pdf-lib/fontkit";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  degrees,
   PDFHexString,
   beginText,
   endText,
@@ -223,5 +224,7 @@ export async function renderCertificate(c: CertData) {
   const vtxt = `Verify at ${site.url.replace(/^https?:\/\//, "")}/verify`;
   page.drawText(vtxt, { x: W - 54 - sans.widthOfTextAtSize(vtxt, 8), y: 46, size: 8, font: sans, color: MUTED });
 
+  if (c.certNo === "SAMPLE")
+    page.drawText("SAMPLE", { font: sansBold, size: 130, color: INDIGO, rotate: degrees(23), opacity: 0.18, x: 145, y: 156 });
   return pdf.save();
 }

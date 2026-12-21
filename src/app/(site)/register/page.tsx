@@ -7,16 +7,19 @@ import { OfferBadge, PriceTag } from "@/components/pricing";
 import { Card, Eyebrow } from "@/components/ui";
 import { Suspense } from "react";
 import { requestNow } from "@/lib/now";
-import { seatsAvailable, seatsClosed } from "@/lib/slots-server";
+import { resolveGrade } from "@/lib/practice";
+import { nextAvailable, slotLabel } from "@/lib/slots";
+import { bookedCounts, seatsClosed } from "@/lib/slots-server";
 import { pricingSnapshot } from "@/lib/pricing-cache";
 
 export const metadata: Metadata = {
   title: "Student registration",
-  description: "Register for the Kudos Cup Abacus Championship 2026. Choose a December exam slot, practise online and earn a verified certificate for your class.",
+  description:
+    "Register for the Kudos Cup Abacus Championship 2026. Choose a December exam slot, practise online and earn a verified certificate for your class.",
   alternates: { canonical: "/register" },
 };
 
-export default async function RegisterPage() {
+export default async function RegisterPage({ searchParams }: PageProps<"/register">) {
   const price = await pricingSnapshot();
   return (
     <div className="container-x py-12 sm:py-16">
@@ -32,7 +35,9 @@ export default async function RegisterPage() {
             .
           </p>
           <Card className="mt-8 p-6 sm:p-10">
-            <Suspense fallback="Checking seats…"><RegistrationGate /></Suspense>
+            <Suspense fallback="Checking seats…">
+              <RegistrationGate searchParams={searchParams} />
+            </Suspense>
           </Card>
         </div>
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
@@ -77,7 +82,16 @@ export default async function RegisterPage() {
   );
 }
 
-async function RegistrationGate(){
-  await requestNow();
-  return await seatsAvailable() ? <RegisterForm /> : <p role="alert">{seatsClosed}</p>;
+async function RegistrationGate({ searchParams }: Pick<PageProps<"/register">, "searchParams">) {
+  const now = await requestNow();
+  const slot = nextAvailable(await bookedCounts(), now);
+  const grade = resolveGrade((await searchParams).class);
+  return slot ? (
+    <>
+      <p className="mb-6 rounded-xl bg-indigo-50 p-4 text-sm font-bold">Next available slot · {slotLabel(slot)}. Seats are confirmed when booked.</p>
+      <RegisterForm key={grade?.id} initialGrade={grade?.id} />
+    </>
+  ) : (
+    <p role="alert">{seatsClosed}</p>
+  );
 }
