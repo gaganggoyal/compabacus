@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const PAYMENT_STATUSES = ["unpaid", "submitted", "verified", "rejected"] as const;
@@ -97,7 +98,8 @@ export const attempts = sqliteTable(
     grade: text("grade").notNull(),
     seed: integer("seed").notNull(),
     paper: text("paper").notNull(),
-    answerSeq: integer("answer_seq").notNull().default(0),
+    // Drizzle Kit treats numeric 0 as missing on populated tables. INTEGER affinity stores '0' as zero.
+    answerSeq: integer("answer_seq").notNull().default(sql`'0'`),
     flashPlayed: text("flash_played").notNull().default("[]"),
     answers: text("answers").notNull().default("{}"),
     status: text("status", { enum: ATTEMPT_STATUSES }).notNull().default("in_progress"),
