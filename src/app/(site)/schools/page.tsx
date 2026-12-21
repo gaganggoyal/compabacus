@@ -27,10 +27,10 @@ export const metadata = seo("/schools");
 
 const STEPS = [
   { icon: School, t: "Create a school account", d: "Two minutes: school name, contact person and a password." },
-  { icon: IndianRupee, t: `Pay once by UPI`, d: "One payment covers every student you add. Nothing to collect from parents." },
+  { icon: IndianRupee, t: `Pay once by UPI`, d: "We check availability before payment. The school fee covers all students but holds no seats. Book each student into an open slot." },
   { icon: FileSpreadsheet, t: "Add your students", d: "One by one, or paste a class list straight from Excel or Google Sheets." },
   { icon: Printer, t: "Print login slips", d: "Every student gets a registration number and PIN, ready to hand out." },
-  { icon: CalendarClock, t: "Book exam slots", d: "Book one slot for a whole class, e.g. your computer lab on a Saturday morning." },
+  { icon: CalendarClock, t: "Book exam slots", d: "Book a class together if enough seats remain, or split it across open slots." },
   { icon: Trophy, t: "Results on 1 January", d: "Every student gets a verified e-certificate, and each class topper wins a surprise gift voucher." },
 ];
 

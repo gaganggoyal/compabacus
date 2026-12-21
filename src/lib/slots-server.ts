@@ -63,7 +63,7 @@ export async function studentsInSlot(start: number) {
 }
 
 export const seatsClosed =
-  "No more bookable seats. Do not pay. Already paid? Email hello@kudoscup.com with your registration or school code and UTR for help.";
+  "No more bookable seats. Do not pay. Already paid? Email hello@kudoscup.com within 15 days with your registration number or school code and UTR for help or a refund review.";
 export async function seatsAvailable() {
   return !!nextAvailable(await bookedCounts(), Date.now());
 }

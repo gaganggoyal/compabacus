@@ -295,7 +295,7 @@ export async function submitUtrAction(_prev: FormState, formData: FormData): Pro
     .where(and(eq(schema.registrations.id, reg.id), ne(schema.registrations.paymentStatus, "verified")));
   if (!result.rowsAffected) return { message: "Payment status changed. Refresh to review." };
   refresh();
-  return { ok: true, message: "Thanks! Your payment is submitted for verification. Next, book your exam slot." };
+  return { ok: true, message: "Thanks! Your payment is submitted for verification. Book your slot now. Payment does not hold a seat." };
 }
 
 /** Books or moves the logged-in student's one-hour exam slot. */

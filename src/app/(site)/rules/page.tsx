@@ -68,7 +68,7 @@ export default function RulesPage() {
       <ul>
         <li>
           The exam runs between <strong>{fmtDateTime(schedule.examStart)}</strong> and <strong>{fmtDateTime(schedule.examEnd)}</strong> IST, in
-          one-hour slots. After paying, each student books one slot ({slotRules.capacity} seats per slot, first come, first served).
+          one-hour slots. Payment does not hold a seat. As soon as you submit the UPI reference, book one slot per student ({slotRules.capacity} seats per slot, first come, first served).
         </li>
         <li>The exam can only be started during the booked slot. A student who misses their slot may book another open slot before the window closes.</li>
         <li>A slot can be changed any time before the exam is started.</li>

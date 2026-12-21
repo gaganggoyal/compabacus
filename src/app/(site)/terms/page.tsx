@@ -8,7 +8,7 @@ export const metadata = seo("/terms");
 
 export default function TermsPage() {
   return (
-    <ProsePage eyebrow="Policies" title="Terms & conditions" updated="19 November 2026">
+    <ProsePage eyebrow="Policies" title="Terms & conditions" updated="21 December 2026">
       <p>
         By registering for the {site.name}, the parent/guardian accepts these terms and the{" "}
         <Link href="/rules" className="font-semibold text-indigo-600 underline">
@@ -21,7 +21,7 @@ export default function TermsPage() {
         <li>Details must be accurate. Certificates are issued in the name and spelling provided at registration.</li>
         <li>
           The registration fee is {rupees(pricing.individual.regular)} per student ({rupees(pricing.individual.offer)} under the launch offer for registrations
-          made by {OFFER_END_LABEL} 2026) and confirms one exam attempt. The fee shown when you register is the fee you pay.
+          made by {OFFER_END_LABEL} 2026) and covers one attempt in a booked slot. Payment does not reserve a seat. The fee shown when you register is the fee you pay.
         </li>
         <li>
           A school registration costs {rupees(pricing.school.regular)} ({rupees(pricing.school.offer)} under the launch offer until {OFFER_END_LABEL} 2026) and

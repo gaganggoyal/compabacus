@@ -206,7 +206,7 @@ function PaymentCard({ reg, schoolName }: { reg: Registration; schoolName?: stri
         <div>
           <p className="font-display text-xl font-bold">Payment · {fee}</p>
           <p className="mt-1 text-sm text-ink/60">
-            {s === "verified" && "Payment received and verified. You're all set!"}
+            {s === "verified" && "Payment verified. Check your exam slot below."}
             {s === "submitted" && "We're verifying your UPI reference (usually within 24 hours). You can book your slot and take the exam meanwhile."}
             {s === "unpaid" && `Pay ${fee} by UPI QR to confirm your registration and unlock slot booking.`}
             {s === "rejected" && (reg.paymentNote ?? "We couldn't verify your payment. Please check the UPI reference and submit again.")}
@@ -253,7 +253,7 @@ function ExamCard({ reg, attempt, gate, live }: { reg: Registration; attempt: At
         {gate.kind === "book" && (
           <>
             <p className="mt-2 text-ink/60">
-              Next step: pick a one-hour slot in December. {first} can start the exam any time during that hour. Popular evening and weekend
+              Book a one-hour December slot now. Payment does not hold a seat. {first} can start the exam any time during that hour. Popular evening and weekend
               slots fill first.
             </p>
             <Link href="/dashboard/slot" className={cn(btn("primary", "lg"), "mt-6")}>

@@ -84,7 +84,7 @@ async function RegistrationGate({ searchParams }: Pick<PageProps<"/register">, "
   const grade = resolveGrade((await searchParams).class);
   return slot ? (
     <>
-      <p className="mb-6 rounded-xl bg-indigo-50 p-4 text-sm font-bold">Next available slot · {slotLabel(slot)}. Seats are confirmed when booked.</p>
+      <p className="mb-6 rounded-xl bg-indigo-50 p-4 text-sm font-bold">Next available slot · {slotLabel(slot)}. We check availability before payment. Payment does not hold a seat. Book your slot immediately after submitting your UPI reference.</p>
       <RegisterForm initialOffer={offerLive(now)} key={grade?.id} initialGrade={grade?.id} />
     </>
   ) : (

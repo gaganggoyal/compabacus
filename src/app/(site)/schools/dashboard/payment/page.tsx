@@ -1,3 +1,4 @@
+import { BookingNextStep, CheckoutHelp } from "@/components/booking-next-step";
 import { ArrowLeft, BadgeCheck, PartyPopper, Smartphone } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -74,31 +75,19 @@ async function Payment({ searchParams }: { searchParams: PageProps<"/schools/das
         <p className="mt-2 text-ink/60">One payment for {school.name}. It covers every student you add.</p>
       </div>
 
-      {submitted && (
-        <p className="mt-4">
-          We are checking your reference for {rupees(amount)}. Do not pay again.{" "}
-          <Link className={btn("primary")} href="/schools/dashboard#booking">
-            Book exam slots
-          </Link>
-        </p>
+      {submitted && <p className="mt-4">We are checking your reference for {rupees(amount)}. Do not pay again.</p>}
+      {submitted || school.paymentStatus === "verified" ? (
+        <BookingNextStep available={available} school />
+      ) : (
+        <CheckoutHelp school />
       )}
-      <p className="mt-4 text-sm">
-        <a className="underline" href={`mailto:${site.contact.email}?subject=Already%20paid`}>
-          Already paid and need help?
-        </a>{" "}
-        Include your code and UTR.
-      </p>
       {school.paymentStatus === "verified" ? (
         <Card className="mt-8 max-w-xl p-8 text-center">
           <BadgeCheck className="mx-auto h-12 w-12 text-emerald-600" />
           <p className="mt-4 font-display text-2xl font-bold">Payment verified</p>
           <p className="mt-2 font-bold">{rupees(amount)} · {school.code}</p>
-          <p className="mt-2 text-ink/60">Thank you! Every student of {school.name} is covered.</p>
-          <Link href="/schools/dashboard" className={cn(btn("primary"), "mt-6")}>
-            Go to dashboard
-          </Link>
         </Card>
-      ) : !available ? (
+      ) : submitted && !available ? null : !available ? (
         <p role="alert">{seatsClosed}</p>
       ) : !ready ? (
         <Card className="mt-8 max-w-xl p-8">

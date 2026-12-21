@@ -6,7 +6,7 @@ export const metadata = seo("/privacy");
 
 export default function PrivacyPage() {
   return (
-    <ProsePage eyebrow="Policies" title="Privacy policy" updated="19 November 2026">
+    <ProsePage eyebrow="Policies" title="Privacy policy" updated="21 December 2026">
       <p>
         {site.organiser} (&ldquo;we&rdquo;) runs the {site.name}. Most participants are children, so we collect as little as possible and only
         with a parent&apos;s or guardian&apos;s consent.
@@ -28,7 +28,7 @@ export default function PrivacyPage() {
         <li>To issue certificates and let anyone verify them.</li>
         <li>To send each class topper their gift voucher, using the email or mobile number given at registration (or through the school).</li>
         <li>
-          To email the parent about this competition: the registration number, payment confirmation, exam confirmation, results and PIN resets. We
+          To email the parent about this competition: the registration number, payment verification, slot booking confirmation, results and PIN resets. We
           do not send marketing without separate permission.
         </li>
       </ul>
