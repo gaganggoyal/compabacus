@@ -16,6 +16,11 @@ export default function LoginPage() {
         </div>
         <Card className="mt-8 p-6 sm:p-8">
           <LoginForm />
+          <nav aria-label="Login help" className="mt-6 grid gap-3 text-sm font-semibold text-indigo-700 underline">
+            <Link href="/forgot-pin">Forgot your PIN?</Link>
+            <Link href="/dashboard/payment">Check pending payment</Link>
+            <Link href="/dashboard/slot">Rebook a missed slot</Link>
+          </nav>
         </Card>
         <p className="mt-6 text-center text-sm text-ink/60">
           New here?{" "}

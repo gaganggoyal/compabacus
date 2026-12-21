@@ -46,3 +46,15 @@ test("last slot stops at 19:50 IST or when sold out", () => {
   assert.equal(nextAvailable({}, FINAL_CUTOFF), undefined);
   assert.equal(nextAvailable({ [ALL_SLOTS.at(-1)!.start]: 100 }, FINAL_CUTOFF - 1), undefined);
 });
+
+import { DOB_MIN, DOB_MAX, eligibilityError, parseDob } from "@/lib/validation";
+test("strict calendar and inclusive age bounds for both flows", () => {
+  assert.equal(DOB_MIN, "2007-12-02");
+  assert.equal(DOB_MAX, "2022-12-01");
+  assert.equal(eligibilityError(DOB_MIN, "C12"), null);
+  assert.equal(eligibilityError("2007-12-31", "C12"), null);
+  assert.ok(eligibilityError("2007-12-01", "C12"));
+  assert.ok(eligibilityError("2020-02-31", "C1"));
+  assert.equal(parseDob("31/02/2020"), null);
+  assert.equal(parseDob("29/02/2020"), "2020-02-29");
+});

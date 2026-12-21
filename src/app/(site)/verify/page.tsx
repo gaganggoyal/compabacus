@@ -33,8 +33,9 @@ export default function VerifyPage({ searchParams }: PageProps<"/verify">) {
 
 function VerifyForm({ value }: { value?: string }) {
   return (
-    <form action="/verify" className="mt-8 flex gap-2">
-      <input name="cert" defaultValue={value} placeholder={`e.g. ${site.certPrefix}-7KQ2M9P`} className={cn(inputCls, "font-mono uppercase")} required />
+    <form action="/verify" className="mt-8 grid grid-cols-[1fr_auto] gap-2">
+      <label htmlFor="cert" className="col-span-2 text-sm font-semibold">Certificate number</label>
+      <input id="cert" name="cert" defaultValue={value} placeholder={`e.g. ${site.certPrefix}-7KQ2M9P`} className={cn(inputCls, "font-mono uppercase")} required />
       <button type="submit" className={btn("primary")}>
         <Search className="h-4 w-4" /> Verify
       </button>

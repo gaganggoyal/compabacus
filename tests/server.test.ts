@@ -19,7 +19,7 @@ function stub(name: string, exports: object) {
 }
 stub("server-only", {});
 stub("next/cache", { refresh: () => {} });
-stub("@/lib/auth", { assertAdmin: async () => {}, currentStudent: async () => ({ id: "0" }) });
+stub("@/lib/auth", { currentSchool: async () => ({ id: "school" }), assertAdmin: async () => {}, currentStudent: async () => ({ id: "0" }) });
 stub("@/lib/email/notify", { notifyRegistrations: () => {}, notifySchool: () => {}, notifyExamSubmitted: () => notices++ });
 const load = require;
 const { db, schema } = load("@/lib/db") as typeof import("@/lib/db");
@@ -35,35 +35,31 @@ before(async () => {
   const sql = await generateSQLiteMigration(await generateSQLiteDrizzleJson({}), await generateSQLiteDrizzleJson(schema));
   for (const stmt of sql) await db.run(stmt);
   for (let i = 0; i < 110; i++)
-    await db
-      .insert(schema.registrations)
-      .values({
-        ...common,
-        id: String(i),
-        regNo: "s" + i,
-        studentName: "Test",
-        pinHash: "x",
-        parentName: "Example",
-        dob: "2018-01-01",
-        grade: "C3",
-        paymentStatus: i === 1 ? "verified" : "submitted",
-        feeAmount: 499,
-        utr: "500000000" + String(i).padStart(3, "0"),
-      });
-  await db
-    .insert(schema.schools)
-    .values({
+    await db.insert(schema.registrations).values({
       ...common,
-      id: "school",
-      name: "Test",
-      code: "S",
-      contactName: "test",
-      passwordHash: "x",
-      email: "a@example.org",
-      paymentStatus: "submitted",
-      utr: "600000000000",
-      feeAmount: 9999,
+      id: String(i),
+      regNo: "s" + i,
+      studentName: "Test",
+      pinHash: "x",
+      parentName: "Example",
+      dob: "2018-01-01",
+      grade: "C3",
+      paymentStatus: i === 1 ? "verified" : "submitted",
+      feeAmount: 499,
+      utr: "500000000" + String(i).padStart(3, "0"),
     });
+  await db.insert(schema.schools).values({
+    ...common,
+    id: "school",
+    name: "Test",
+    code: "S",
+    contactName: "test",
+    passwordHash: "x",
+    email: "a@example.org",
+    paymentStatus: "submitted",
+    utr: "600000000000",
+    feeAmount: 9999,
+  });
 });
 after(() => {
   db.$client.close();
@@ -107,18 +103,16 @@ test("third exit and flash survive stale save and concurrent auto-submit", async
 });
 test("late approval ranks earlier submission first, updates certificates and logs rerank", async () => {
   for (const id of ["1", "2"])
-    await db
-      .insert(schema.attempts)
-      .values({
-        ...attempt,
-        id,
-        registrationId: id,
-        status: "submitted",
-        score: 5,
-        maxScore: 5,
-        submittedAt: new Date(+now + (id === "1" ? 60000 : 0)),
-        timeTakenMs: 10000,
-      });
+    await db.insert(schema.attempts).values({
+      ...attempt,
+      id,
+      registrationId: id,
+      status: "submitted",
+      score: 5,
+      maxScore: 5,
+      submittedAt: new Date(+now + (id === "1" ? 60000 : 0)),
+      timeTakenMs: 10000,
+    });
   await db.insert(schema.settings).values({ key: "results_mode", value: "published" });
   await verifyPaymentAction("2");
   const first = await db.query.attempts.findFirst({ where: eq(schema.attempts.id, "2") });
@@ -148,4 +142,16 @@ test("Hindi, Punjabi, Tamil and Bengali names embed shaped Noto subsets in PDF",
     .map(([, o]) => o.toString().slice(0, 300))
     .join(" ");
   for (const script of ["Devanagari", "Gurmukhi", "Tamil", "Bengali"]) assert.ok(fonts.includes(script), script);
+});
+
+test("school preview preserves line numbers, warns on discarded contacts and skips impossible dates", async () => {
+  const { bulkAddStudentsAction } = load("@/app/actions/school") as typeof import("@/app/actions/school");
+  const fd = new FormData();
+  fd.set("rows", "Name,DOB,Class\n\nAsha,31/02/2020,1\nDiya,02/12/2007,12,bad,noemail\nDiya,02/12/2007,12");
+  const { preview } = await bulkAddStudentsAction({}, fd);
+  assert.equal(preview?.[0].number, 3);
+  assert.equal(preview?.[0].error, "Invalid calendar date");
+  assert.match(preview![1].warning, /Mobile discarded, Email discarded/);
+  assert.equal(preview?.[2].error, "Duplicate student");
+  assert.equal((await db.query.registrations.findMany()).length, 110);
 });

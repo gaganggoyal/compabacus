@@ -77,3 +77,33 @@ test("reload before flush, three immediate exits, locked flash countdown and int
     window.close();
   }
 });
+
+import { SlotPicker } from "@/components/slots/slot-picker";
+import { ALL_SLOTS } from "@/lib/slots";
+test("date changes and sold-out updates clear the submitted slot", async () => {
+  const { window } = new JSDOM("<main></main>", { url: "https://example.org", pretendToBeVisual: true });
+  const { document } = window;
+  Object.assign(globalThis, { window, document, IS_REACT_ACT_ENVIRONMENT: true });
+  const root = createRoot(document.querySelector("main")!);
+  const clock = Date.now;
+  Date.now = () => ALL_SLOTS[0].start - 1000;
+  const render = (counts: Record<string, number>) =>
+    act(async () => root.render(<SlotPicker counts={counts} asOf={Date.now()} action={async () => ({})} />));
+  const pick = () => act(async () => document.querySelector<HTMLButtonElement>("li button")!.click());
+  const selected = () => document.querySelector<HTMLInputElement>('[name="slot"]')!.value;
+  try {
+    await render({});
+    await pick();
+    assert.ok(selected());
+    await act(async () => document.querySelectorAll<HTMLButtonElement>("button[aria-label]")[1].click());
+    assert.equal(selected(), "");
+    await pick();
+    assert.ok(selected());
+    await render(Object.fromEntries(ALL_SLOTS.map((s) => [s.start, 100])));
+    assert.equal(selected(), "");
+  } finally {
+    Date.now = clock;
+    await act(async () => root.unmount());
+    window.close();
+  }
+});

@@ -36,6 +36,8 @@ export type SchoolFormState = {
   errors?: Record<string, string>;
   /** Students just added, with their PINs, so the school can note them down straight away. */
   added?: { regNo: string; name: string; pin: string }[];
+  preview?: { number: number; cells: string[]; error: string; warning: string }[];
+  raw?: string;
   skipped?: { name: string; reason: string }[];
 };
 
@@ -215,6 +217,7 @@ export async function addSchoolStudentAction(_prev: SchoolFormState, formData: F
   const school = await schoolOrLogin();
   const { row, errors } = studentFromForm(formData);
   if (!row) return { errors, message: "Please fix the highlighted fields." };
+  if (!(await seatsAvailable())) return { message: seatsClosed };
   if (!(await roomFor(school.id, 1))) return { message: `A school can register up to ${MAX_STUDENTS_PER_SCHOOL} students. Contact us for more.` };
   const { added, skipped } = await createSchoolStudents(school, [row]);
   refresh();
@@ -225,38 +228,54 @@ export async function addSchoolStudentAction(_prev: SchoolFormState, formData: F
 /** One student per line: Name, Date of birth, Class[, Parent mobile][, Parent email] */
 export async function bulkAddStudentsAction(_prev: SchoolFormState, formData: FormData): Promise<SchoolFormState> {
   const school = await schoolOrLogin();
-  const lines = String(formData.get("rows") ?? "")
+  const raw = String(formData.get("rows") ?? "");
+  const lines = raw
     .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .filter((l) => !/^name\s*[,\t]/i.test(l));
-  if (!lines.length) return { message: "Paste at least one student: Name, Date of birth, Class." };
-  if (lines.length > MAX_BULK_ROWS) return { message: `Add at most ${MAX_BULK_ROWS} students at a time. Split the list and paste again.` };
-
+    .map((line, i) => ({ number: i + 1, cells: line.split(line.includes("\t") ? "\t" : ",").map((c) => c.trim()) }))
+    .filter(({ cells }) => cells.some(Boolean) && !/^name$/i.test(cells[0]));
+  if (!lines.length || lines.length > MAX_BULK_ROWS) return { message: `Paste 1 to ${MAX_BULK_ROWS} students.` };
+  const existing = await db
+    .select({ name: schema.registrations.studentName, dob: schema.registrations.dob })
+    .from(schema.registrations)
+    .where(eq(schema.registrations.schoolId, school.id));
+  const seen = new Set(existing.map((r) => r.name.toLowerCase() + "|" + r.dob));
   const rows: NewStudent[] = [];
-  const skipped: { name: string; reason: string }[] = [];
-  lines.forEach((line, i) => {
-    const cells = line.split(/\t|,/).map((c) => c.trim());
-    const [studentName = "", dobRaw = "", gradeRaw = "", ...rest] = cells;
-    const label = `Line ${i + 1}${studentName ? ` (${studentName})` : ""}`;
-    const dob = parseDob(dobRaw);
-    const grade = parseGrade(gradeRaw);
-    const phoneRaw = rest.find((c) => /\d{6,}/.test(c)) ?? "";
-    const email = (rest.find((c) => c.includes("@")) ?? "").toLowerCase();
-    if (studentName.length < 2) return void skipped.push({ name: label, reason: "missing student name" });
-    if (!dob) return void skipped.push({ name: label, reason: `date of birth "${dobRaw}" not understood (use DD-MM-YYYY)` });
-    if (!grade) return void skipped.push({ name: label, reason: `class "${gradeRaw}" not understood (use Nursery, LKG, UKG or 1–12)` });
-    const problem = eligibilityError(dob, grade);
-    if (problem) return void skipped.push({ name: label, reason: problem.message });
-    const phone = phoneRaw ? normalisePhone(phoneRaw) : null;
-    rows.push({
-      studentName: studentName.replace(/\s+/g, " ").slice(0, 60),
-      dob,
-      grade,
-      phone,
-      email: email && EMAIL_RE.test(email) ? email : null,
-    });
+  const preview = lines.map(({ number, cells }) => {
+    const [name, birth = "", level = "", mobile = "", mail = "", ...extra] = cells;
+    const studentName = name.replace(/\s+/g, " ");
+    const dob = parseDob(birth);
+    const grade = parseGrade(level);
+    const phone = normalisePhone(mobile);
+    const email = EMAIL_RE.test(mail) ? mail.toLowerCase() : null;
+    const key = studentName.toLowerCase() + "|" + dob;
+    const error =
+      studentName.length < 2 || studentName.length > 60
+        ? "Name must have 2–60 characters"
+        : !dob
+          ? "Invalid calendar date"
+          : !grade
+            ? "Unknown class"
+            : seen.has(key)
+              ? "Duplicate student"
+              : (eligibilityError(dob, grade)?.message ?? "");
+    const warning = [
+      mobile && !phone ? "Mobile discarded" : "",
+      mail && !email ? "Email discarded" : "",
+      extra.some(Boolean) ? "Extra columns discarded" : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+    if (!error && dob && grade) {
+      rows.push({ studentName, dob, grade, phone, email });
+      seen.add(key);
+    }
+    return { number, cells, error, warning };
   });
+  if (formData.get("intent") !== "import" || raw !== _prev.raw || JSON.stringify(preview) !== JSON.stringify(_prev.preview)) {
+    return { raw, preview, message: `${rows.length} ready, ${lines.length - rows.length} skipped. Review contact warnings before importing.` };
+  }
+  if (!(await seatsAvailable())) return { message: seatsClosed };
+  const skipped = preview.filter((p) => p.error).map((p) => ({ name: `Row ${p.number} (${p.cells[0]})`, reason: p.error }));
   if (rows.length && !(await roomFor(school.id, rows.length))) {
     return { message: `A school can register up to ${MAX_STUDENTS_PER_SCHOOL} students. Contact us for more.` };
   }
@@ -268,6 +287,7 @@ export async function bulkAddStudentsAction(_prev: SchoolFormState, formData: Fo
     message: `${res.added.length} student${res.added.length === 1 ? "" : "s"} added${all.length ? `, ${all.length} skipped` : ""}.`,
     added: res.added.map(({ regNo, name, pin }) => ({ regNo, name, pin })),
     skipped: all,
+    preview: preview.filter((p) => p.error),
   };
 }
 

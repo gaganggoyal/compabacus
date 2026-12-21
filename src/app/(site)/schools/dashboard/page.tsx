@@ -144,6 +144,7 @@ async function SchoolDashboard({ searchParams }: { searchParams: PageProps<"/sch
           <details className="group mt-5 rounded-2xl ring-1 ring-ink/10" open>
             <summary className="cursor-pointer list-none px-4 py-3 font-semibold [&::-webkit-details-marker]:hidden">Paste a class list (fastest)</summary>
             <div className="border-t border-ink/8 p-4">
+              <p role="status" className="mb-4 font-semibold text-indigo-700">{grades.reduce((total,g)=>total+g.waiting,0)} students awaiting slot booking</p>
               <BulkAddForm />
             </div>
           </details>

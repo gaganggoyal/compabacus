@@ -32,7 +32,7 @@ export default async function SchedulePage() {
         }}
       />
       <div className="container-x py-12 sm:py-16">
-        <SectionTitle
+        <SectionTitle as="h1"
           eyebrow="Exam schedule · December 2026"
           title="Pick your one-hour exam slot"
           sub={`The championship runs in ${ALL_SLOTS.length} slots across December: evenings on school days, more choice at weekends. Each slot has ${slotRules.capacity} seats, and the counts below are real bookings.`}

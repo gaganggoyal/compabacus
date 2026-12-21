@@ -60,25 +60,25 @@ export function Eyebrow({ children, className }: { children: ReactNode; classNam
   );
 }
 
-export function SectionTitle({ eyebrow, title, sub, center, dark }: { eyebrow?: string; title: ReactNode; sub?: ReactNode; center?: boolean; dark?: boolean }) {
+export function SectionTitle({ as:Heading="h2", eyebrow, title, sub, center, dark }: { as?:"h1"|"h2"; eyebrow?: string; title: ReactNode; sub?: ReactNode; center?: boolean; dark?: boolean }) {
   return (
     <div className={cn("max-w-2xl", center && "mx-auto text-center")}>
       {eyebrow && <Eyebrow className={dark ? "text-amber-300" : undefined}>{eyebrow}</Eyebrow>}
-      <h2 className={cn("mt-3 font-display text-3xl font-bold tracking-tight text-balance sm:text-4xl", dark ? "text-white" : "text-ink")}>
+      <Heading className={cn("mt-3 font-display text-3xl font-bold tracking-tight text-balance sm:text-4xl", dark ? "text-white" : "text-ink")}>
         {title}
-      </h2>
+      </Heading>
       {sub && <p className={cn("mt-4 text-lg leading-relaxed", dark ? "text-indigo-100/80" : "text-ink/65")}>{sub}</p>}
     </div>
   );
 }
 
-export function Field({ label, error, hint, children, className }: { label: string; error?: string; hint?: string; children: ReactNode; className?: string }) {
+export function Field({ label, errorId,error, hint, children, className }: { label: string; errorId?:string; error?: string; hint?: string; children: ReactNode; className?: string }) {
   return (
     <label className={cn("block", className)}>
       <span className="mb-1.5 block text-sm font-semibold text-ink/80">{label}</span>
       {children}
       {error ? (
-        <span className="mt-1.5 block text-sm font-medium text-rose-600">{error}</span>
+        <span id={errorId} className="mt-1.5 block text-sm font-medium text-rose-600">{error}</span>
       ) : hint ? (
         <span className="mt-1.5 block text-xs text-ink/50">{hint}</span>
       ) : null}

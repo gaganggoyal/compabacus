@@ -1,4 +1,5 @@
 "use client";
+import { DOB_MIN, DOB_MAX } from "@/lib/validation";
 
 import { Eye, EyeOff, KeyRound, Lock, Trash2, Users } from "lucide-react";
 import Link from "next/link";
@@ -32,7 +33,10 @@ function keepValues(action: (fd: FormData) => void) {
 function Notice({ state }: { state: SchoolFormState }) {
   if (!state.message) return null;
   return (
-    <p className={cn("rounded-2xl px-4 py-3 text-sm font-medium", state.ok ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-700")} role="alert">
+    <p
+      className={cn("rounded-2xl px-4 py-3 text-sm font-medium", state.ok ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-700")}
+      role="alert"
+    >
       {state.message}
     </p>
   );
@@ -47,7 +51,7 @@ export function SchoolRegisterForm() {
       <Notice state={state} />
       <fieldset>
         <legend className="font-display text-xl font-bold">School details</legend>
-        <input type="hidden" name="quote" value={live?pricing.school.offer:pricing.school.regular} />
+        <input type="hidden" name="quote" value={live ? pricing.school.offer : pricing.school.regular} />
         <div className="mt-5 grid gap-5 sm:grid-cols-2">
           <Field label="School name" error={e.name} hint="Printed on your students' certificates" className="sm:col-span-2">
             <input name="name" className={inputCls} aria-invalid={!!e.name} placeholder="e.g. Sunrise Public School" />
@@ -132,7 +136,9 @@ function AddedList({ state }: { state: SchoolFormState }) {
     <div className="space-y-3">
       {!!state.added?.length && (
         <div className="overflow-hidden rounded-2xl ring-1 ring-emerald-200">
-          <p className="bg-emerald-50 px-4 py-2 text-xs font-bold uppercase tracking-wide text-emerald-800">Added · logins (also in the list below)</p>
+          <p className="bg-emerald-50 px-4 py-2 text-xs font-bold uppercase tracking-wide text-emerald-800">
+            Added · logins (also in the list below)
+          </p>
           <ul className="max-h-64 divide-y divide-ink/6 overflow-y-auto bg-white text-sm">
             {state.added.map((a) => (
               <li key={a.regNo} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
@@ -176,7 +182,7 @@ export function AddStudentForm() {
           <input name="studentName" className={inputCls} aria-invalid={!!e.studentName} placeholder="As it should appear on the certificate" />
         </Field>
         <Field label="Date of birth" error={e.dob}>
-          <input type="date" name="dob" min="2008-01-01" max="2023-12-31" className={inputCls} aria-invalid={!!e.dob} />
+          <input type="date" name="dob" min={DOB_MIN} max={DOB_MAX} className={inputCls} aria-invalid={!!e.dob} />
         </Field>
         <Field label="Class" error={e.grade}>
           <select name="grade" defaultValue="" className={inputCls} aria-invalid={!!e.grade}>
@@ -219,26 +225,77 @@ export function AddStudentForm() {
 
 export function BulkAddForm() {
   const [state, action, pending] = useActionState<SchoolFormState, FormData>(bulkAddStudentsAction, {});
+  const [raw, setRaw] = useState("");
+  const preview = state.raw && raw !== state.raw ? [] : (state.preview ?? []);
+  const invalid = preview.filter((p) => p.error);
+  const csv = invalid.map(({ cells }) => cells.map((v) => `"${/^[=+@-]/.test(v) ? "'" : ""}${v.replaceAll('"', '""')}"`).join(",")).join("\r\n");
   return (
     <form action={action} className="space-y-4">
-      <Field label="One student per line: Name, Date of birth, Class (optional: parent mobile, parent email)" hint="Copy the columns straight from Excel or Google Sheets. Up to 300 lines at a time.">
+      <Field
+        label="Name, date of birth, class, parent mobile, parent email"
+        hint="Contacts are optional. Leave blank columns in place. Paste up to 300 comma or tab separated rows."
+      >
         <textarea
           name="rows"
-          rows={8}
+          rows={6}
+          value={raw}
+          onChange={(e) => setRaw(e.target.value)}
           className={cn(inputCls, "font-mono text-sm")}
-          placeholder={"Aarav Sharma, 14-05-2017, Class 3, 9876543210\nDiya Patel, 02-11-2019, UKG\nKabir Singh, 21-08-2014, 6, , kabir.parent@gmail.com"}
+          placeholder="Aarav Sharma,14-05-2017,Class 3,9876543210"
         />
       </Field>
-      <Notice state={state} />
-      <AddedList state={state} />
-      <button type="submit" disabled={pending} className={btn("primary")}>
-        <Users className="h-4 w-4" /> {pending ? "Adding students…" : "Add all students"}
+      <button disabled={pending} className={btn("outline", "sm")}>
+        Preview list
       </button>
+      <Notice state={state} />
+      {preview.length > 0 && (
+        <div className="max-h-72 overflow-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr>
+                <th>Row</th>
+                <th>Student</th>
+                <th>Review</th>
+              </tr>
+            </thead>
+            <tbody>
+              {preview.map((p) => (
+                <tr key={p.number}>
+                  <td>{p.number}</td>
+                  <td>{p.cells[0]}</td>
+                  <td>
+                    {p.error ? "Skip · " + p.error : "Ready"} <strong className="text-amber-800">{p.warning}</strong>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {invalid.length > 0 && (
+        <a className="block underline" download="invalid-students.csv" href={"data:text/csv;charset=utf-8,%EF%BB%BF" + encodeURIComponent(csv)}>
+          Download invalid rows (CSV)
+        </a>
+      )}
+      <AddedList state={state} />
+      {preview.some((p) => !p.error) && (
+        <button type="submit" name="intent" value="import" disabled={pending} className={btn("primary")}>
+          <Users className="h-4 w-4" /> {pending ? "Adding students…" : "Import valid rows"}
+        </button>
+      )}
     </form>
   );
 }
 
-export function BulkBookForm({ counts, asOf, grades }: { counts: Record<string, number>; asOf: number; grades: { id: string; label: string; waiting: number }[] }) {
+export function BulkBookForm({
+  counts,
+  asOf,
+  grades,
+}: {
+  counts: Record<string, number>;
+  asOf: number;
+  grades: { id: string; label: string; waiting: number }[];
+}) {
   const [state, action, pending] = useActionState<SchoolFormState, FormData>(schoolBulkBookAction, {});
   const options = useMemo(
     () =>
@@ -295,7 +352,12 @@ export function StudentPin({ pin }: { pin: string | null }) {
   const [show, setShow] = useState(false);
   if (!pin) return <span className="text-xs text-ink/40">Reset to view</span>;
   return (
-    <button type="button" onClick={() => setShow((s) => !s)} className="inline-flex items-center gap-1.5 font-mono text-sm" aria-label={show ? "Hide PIN" : "Show PIN"}>
+    <button
+      type="button"
+      onClick={() => setShow((s) => !s)}
+      className="inline-flex items-center gap-1.5 font-mono text-sm"
+      aria-label={show ? "Hide PIN" : "Show PIN"}
+    >
       {show ? pin : "••••••"}
       {show ? <EyeOff className="h-3.5 w-3.5 text-ink/40" /> : <Eye className="h-3.5 w-3.5 text-ink/40" />}
     </button>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Logo } from "./brand";
-import { useIndividualPrice } from "./offer-countdown";
+
 import { btn, cn } from "./ui";
 
 const NAV = [
@@ -22,7 +22,7 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const pathname = usePathname();
-  const price = useIndividualPrice();
+
   const onHome = pathname === "/";
 
   useEffect(() => {
@@ -63,14 +63,14 @@ export function SiteHeader() {
           <Link
             href="/dashboard"
             className={cn(
-              "hidden rounded-full px-3.5 py-2 text-sm font-semibold sm:inline-flex",
+              "inline-flex whitespace-nowrap rounded-full px-1 py-2 text-sm font-semibold sm:px-3.5",
               dark ? "text-white hover:bg-white/10" : "text-ink hover:bg-ink/5",
             )}
           >
-            Student login
+            Exam login
           </Link>
-          <Link href="/register" className={btn("gold", "sm")}>
-            Register · {price}
+          <Link href="/register" className={cn(btn("gold", "sm"),"max-sm:hidden")}>
+            Register
           </Link>
           <button
             type="button"
@@ -85,7 +85,7 @@ export function SiteHeader() {
       </div>
       {open && (
         <nav className="container-x grid gap-1 border-t border-ink/8 pb-5 pt-3 xl:hidden" aria-label="Mobile">
-          {[...NAV, { href: "/dashboard", label: "Student login" }, { href: "/schools/login", label: "School login" }].map((n) => (
+          {[...NAV, { href: "/register", label: "Register" }, { href: "/schools/login", label: "School login" }].map((n) => (
             <Link key={n.href} href={n.href} onClick={() => setOpen(false)} className="rounded-xl px-3 py-3 text-base font-semibold text-ink hover:bg-ink/5">
               {n.label}
             </Link>
