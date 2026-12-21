@@ -2,16 +2,21 @@
 
 import { Check, Clock, RotateCcw, Timer, X, Zap } from "lucide-react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useState } from "react";
+import { site } from "@/lib/config";
+import { classPath, classSlug } from "@/lib/practice";
 import { useIndividualPrice } from "@/components/offer-countdown";
 import { btn, cn } from "@/components/ui";
 import { type Answers, type Paper, type Question, generatePaper, normaliseAnswer, scorePaper, toClientPaper } from "@/lib/exam/generator";
 import { GRADES, type Grade, type PaperSpec, STAGES, gradeById, quickVersion, totalQuestions } from "@/lib/exam/papers";
 import { fmtDuration } from "@/lib/format";
-import { ExamRunner } from "./exam-runner";
+const ExamRunner = dynamic(() => import("./exam-runner").then((m) => m.ExamRunner), {
+  loading: () => <p role="status">Loading your paper…</p>,
+});
 
 type Run = { paper: Paper; grade: Grade; quick: boolean; startedAt: number; deadline: number; key: string };
-type Done = Run & { answers: Answers; finishedAt: number };
+type Done = Run & { times: Record<string, number>; answers: Answers; finishedAt: number };
 
 function newRun(grade: Grade, spec: PaperSpec, quick: boolean): Run {
   const seed = Math.floor(Math.random() * 2 ** 31);
@@ -26,11 +31,11 @@ function newRun(grade: Grade, spec: PaperSpec, quick: boolean): Run {
   };
 }
 
-function finish(run: Run, answers: Answers): Done {
-  return { ...run, answers, finishedAt: Math.min(Date.now(), run.deadline) };
+function finish(run: Run, answers: Answers, times: Record<string, number>): Done {
+  return { ...run, times, answers, finishedAt: Math.min(Date.now(), run.deadline) };
 }
 
-export function PracticeClient({ initialGrade }: { initialGrade?: string }) {
+export function PracticeClient({ initialGrade, dedicated = false }: { initialGrade?: string; dedicated?: boolean }) {
   const [gradeId, setGradeId] = useState(initialGrade && gradeById(initialGrade) ? initialGrade : "C1");
   const [mode, setMode] = useState<"quick" | "full">("quick");
   const [run, setRun] = useState<Run | null>(null);
@@ -54,57 +59,63 @@ export function PracticeClient({ initialGrade }: { initialGrade?: string }) {
         deadline={run.deadline}
         serverNow={run.startedAt}
         storageKey={run.key}
-        onSubmit={(answers) => {
-          setDone(finish(run, answers));
+        onSubmit={(answers, _losses, _seq, times) => {
+          setDone(finish(run, answers, times));
           setRun(null);
-          window.scrollTo({ top: 0 });
         }}
       />
     );
   }
 
-  if (done) return <PracticeResult done={done} onRetry={start} onChange={() => setDone(null)} />;
+  if (done) return <PracticeResult done={done} onRetry={start} onChange={dedicated ? undefined : () => setDone(null)} />;
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
-      <div>
-        <p className="text-sm font-bold text-ink/70">1. Choose your child&apos;s class</p>
-        <div className="mt-4 space-y-5">
-          {STAGES.map((st) => (
-            <div key={st.id}>
-              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-ink/40">
-                {st.label} <span className="font-semibold normal-case tracking-normal text-ink/35">· {st.short}</span>
-              </p>
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                {GRADES.filter((g) => g.stage === st.id).map((g) => (
-                  <button
-                    key={g.id}
-                    type="button"
-                    onClick={() => setGradeId(g.id)}
-                    aria-pressed={g.id === gradeId}
-                    className={cn(
-                      "rounded-2xl px-3 py-3 text-center font-display text-[15px] font-bold ring-1 transition",
-                      g.id === gradeId ? "bg-indigo-600 text-white ring-indigo-600 shadow-lg shadow-indigo-600/20" : "bg-white text-ink ring-ink/10 hover:ring-ink/30",
-                    )}
-                  >
-                    {g.label}
-                  </button>
-                ))}
+    <div className={dedicated ? "" : "grid gap-8 lg:grid-cols-[1.4fr_1fr]"}>
+      {!dedicated && (
+        <div>
+          <p className="text-sm font-bold text-ink/70">1. Choose your child&apos;s class</p>
+          <div className="mt-4 space-y-5">
+            {STAGES.map((st) => (
+              <div key={st.id}>
+                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-ink/40">
+                  {st.label} <span className="font-semibold normal-case tracking-normal text-ink/35">· {st.short}</span>
+                </p>
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                  {GRADES.filter((g) => g.stage === st.id).map((g) => (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => setGradeId(g.id)}
+                      aria-pressed={g.id === gradeId}
+                      className={cn(
+                        "rounded-2xl px-3 py-3 text-center font-display text-[15px] font-bold ring-1 transition",
+                        g.id === gradeId
+                          ? "bg-indigo-600 text-white ring-indigo-600 shadow-lg shadow-indigo-600/20"
+                          : "bg-white text-ink ring-ink/10 hover:ring-ink/30",
+                      )}
+                    >
+                      {g.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
+      )}
       <div className="lg:sticky lg:top-24 lg:self-start">
         <div className="rounded-3xl bg-ink p-6 text-white sm:p-8">
-          <p className="text-sm font-bold text-indigo-100/70">2. Pick a test length</p>
+          <p className="text-sm font-bold text-indigo-100/70">{dedicated ? "Pick a test length" : "2. Pick a test length"}</p>
           <div className="mt-3 grid grid-cols-2 gap-2 rounded-2xl bg-white/5 p-1.5">
             {(["quick", "full"] as const).map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => setMode(m)}
-                className={cn("rounded-xl px-3 py-2.5 text-sm font-bold transition", mode === m ? "bg-white text-ink" : "text-white/70 hover:text-white")}
+                className={cn(
+                  "rounded-xl px-3 py-2.5 text-sm font-bold transition",
+                  mode === m ? "bg-white text-ink" : "text-white/70 hover:text-white",
+                )}
               >
                 {m === "quick" ? "Quick practice" : "Full mock"}
               </button>
@@ -146,10 +157,18 @@ function questionText(q: Question) {
   return q.kind === "flash" ? `Flash: ${sum}` : sum;
 }
 
-function PracticeResult({ done, onRetry, onChange }: { done: Done; onRetry: () => void; onChange: () => void }) {
+function PracticeResult({ done, onRetry, onChange }: { done: Done; onRetry: () => void; onChange?: () => void }) {
   const price = useIndividualPrice();
   const { score, max, bySection } = scorePaper(done.paper, done.answers);
   const pct = max ? Math.round((score / max) * 100) : 0;
+  const slug = classSlug(done.grade);
+  const share = `Scored ${score}/${max} in ${done.grade.label} Abacus Mock on Kudos Cup — try yours free https://${site.domain}${classPath(done.grade)}`;
+  const stats = done.paper.sections.map((s) => {
+    const { correct, total } = bySection[s.id];
+    const answered = s.questions.filter((q) => done.answers[q.id] != null).length;
+    return { ...s, accuracy: correct / total, speed: answered ? ((done.times[s.id] ?? 0) / answered / 1000).toFixed(1) : null };
+  });
+  const weakest = stats.reduce((a, b) => (a.accuracy <= b.accuracy ? a : b));
   const message =
     pct >= 90
       ? "Outstanding! You're Champion material."
@@ -160,7 +179,12 @@ function PracticeResult({ done, onRetry, onChange }: { done: Done; onRetry: () =
           : "Keep practising — every mock test makes you faster.";
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div
+      ref={(node) => {
+        node?.scrollIntoView({ block: "start" });
+      }}
+      className="mx-auto max-w-3xl scroll-mt-24"
+    >
       <div className="rounded-3xl bg-ink p-8 text-center text-white">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-300">Mock test · {done.grade.label}</p>
         <p className="mt-4 font-display text-6xl font-extrabold tabular-nums">
@@ -178,26 +202,50 @@ function PracticeResult({ done, onRetry, onChange }: { done: Done; onRetry: () =
           <button type="button" onClick={onRetry} className={btn("gold")}>
             <RotateCcw className="h-4 w-4" /> New test, same class
           </button>
-          <button type="button" onClick={onChange} className={btn("light")}>
-            Change class
-          </button>
-          <Link href="/register" className={btn("light")}>
+          {onChange ? (
+            <button type="button" onClick={onChange} className={btn("light")}>
+              Change class
+            </button>
+          ) : (
+            <Link href="/practice" className={btn("light")}>
+              Change class
+            </Link>
+          )}
+          <Link href={`/register?class=${slug}`} className={btn("light")}>
             Register for the real exam · {price}
           </Link>
         </div>
       </div>
 
       <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {done.paper.sections.map((s) => (
+        {stats.map((s) => (
           <div key={s.id} className="rounded-2xl bg-white p-4 ring-1 ring-ink/8">
             <p className="text-xs font-bold uppercase tracking-wider text-ink/45">{s.title}</p>
             <p className="mt-1 font-display text-2xl font-bold tabular-nums">
               {bySection[s.id].correct}/{bySection[s.id].total}
             </p>
+            <p className="text-sm">
+              {Math.round(s.accuracy * 100)}% correct · {s.speed ? s.speed + " s per answer" : "No answers"}
+            </p>
           </div>
         ))}
       </div>
 
+      <div className="mt-6 rounded-2xl bg-indigo-50 p-5">
+        <p>
+          {score === max
+            ? "Perfect paper! Try another round for speed."
+            : `Practise ${weakest.title} next. Review the missed answers below, then try a new set.`}
+        </p>
+        <a
+          className={cn(btn("primary", "sm"), "mt-3")}
+          href={"https://wa.me/?text=" + encodeURIComponent(share)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Share score on WhatsApp
+        </a>
+      </div>
       <h2 className="mt-10 font-display text-xl font-bold">Answer review</h2>
       <div className="mt-4 divide-y divide-ink/8 overflow-hidden rounded-3xl bg-white ring-1 ring-ink/8">
         {done.paper.sections.flatMap((s) =>

@@ -80,10 +80,15 @@ export function slotAt(start: Date | number | null | undefined): Slot | undefine
   return BY_START.get(ms) ?? { id: `custom-${ms}`, day: new Date(ms + 5.5 * 3_600_000).toISOString().slice(0, 10), start: ms, end: ms + SLOT_MS };
 }
 
+export const FINAL_CUTOFF = Date.parse("2026-12-31T19:50:00+05:30");
+export function nextAvailable(counts: Record<string, number>, now: number) {
+  return ALL_SLOTS.find((slot) => ["open", "filling"].includes(slotState(slot, counts[slot.start] ?? 0, now)));
+}
+
 export type SlotState = "open" | "filling" | "full" | "closed";
 
 export function slotState(slot: Slot, booked: number, now: number): SlotState {
-  if (now > slot.end - BOOKING_CUTOFF_MS) return "closed";
+  if (now >= FINAL_CUTOFF || now >= slot.end - BOOKING_CUTOFF_MS) return "closed";
   if (booked >= slotRules.capacity) return "full";
   if (booked >= slotRules.capacity * slotRules.fillingFastAt) return "filling";
   return "open";
@@ -100,7 +105,10 @@ const longDayFmt = new Intl.DateTimeFormat("en-IN", { timeZone: IST, weekday: "l
 
 /** "6:00 pm" */
 export function slotTime(ms: number) {
-  return timeFmt.format(ms).replace(/\s?([ap])\.?m\.?/i, " $1m").toLowerCase();
+  return timeFmt
+    .format(ms)
+    .replace(/\s?([ap])\.?m\.?/i, " $1m")
+    .toLowerCase();
 }
 
 /** "6:00 pm – 7:00 pm" */
@@ -120,7 +128,11 @@ export function slotLabel(slot: Slot) {
 
 /** A Google Calendar link so parents can set their own reminder. */
 export function calendarLink(slot: Slot, title: string, details: string) {
-  const z = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const z = (ms: number) =>
+    new Date(ms)
+      .toISOString()
+      .replace(/[-:]/g, "")
+      .replace(/\.\d{3}/, "");
   const q = new URLSearchParams({ action: "TEMPLATE", text: title, dates: `${z(slot.start)}/${z(slot.end)}`, details });
   return `https://calendar.google.com/calendar/render?${q.toString().replace("%2F", "/")}`;
 }

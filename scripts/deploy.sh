@@ -30,7 +30,8 @@ sudo -u kudoscup -H npm ci --no-audit --no-fund --loglevel=error
 # drizzle-kit push only adds here; it refuses (and stops the deploy) if a change would lose data.
 sudo -u kudoscup -H bash -c 'set -a; . ./.env.production.local; set +a; npx drizzle-kit push'
 sudo -u kudoscup -H npm run build
-mkdir -p "$APP/.next/cache" && chown -R kudoscup:kudoscup "$APP/.next"
+# .next/server/route-cache: Next 16 persists ISR entries here (writable via the unit; the rest of .next/server stays read-only).
+mkdir -p "$APP/.next/cache" "$APP/.next/server/route-cache" && chown -R kudoscup:kudoscup "$APP/.next"
 systemctl reset-failed kudoscup 2>/dev/null || true
 systemctl restart kudoscup
 for i in $(seq 1 30); do

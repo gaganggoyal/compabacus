@@ -59,7 +59,10 @@ export function PaymentActions({ id, status }: { id: string; status: string }) {
             type="button"
             disabled={pending}
             onClick={() => {
-              const note = window.prompt("Reason shown to the parent (optional):", "We could not find this UPI reference in our account. Please check and re-submit.");
+              const note = window.prompt(
+                "Reason shown to the parent (optional):",
+                "We could not find this UPI reference in our account. Please check and re-submit.",
+              );
               if (note !== null) start(() => rejectPaymentAction(id, note));
             }}
             className={cn(small, "bg-rose-50 text-rose-700 hover:bg-rose-100")}
@@ -102,7 +105,10 @@ export function SchoolPaymentActions({ id, status }: { id: string; status: strin
             type="button"
             disabled={pending}
             onClick={() => {
-              const note = window.prompt("Reason shown to the school (optional):", "We could not find this UPI reference in our account. Please check and re-submit.");
+              const note = window.prompt(
+                "Reason shown to the school (optional):",
+                "We could not find this UPI reference in our account. Please check and re-submit.",
+              );
               if (note !== null) start(() => rejectSchoolPaymentAction(id, note));
             }}
             className={cn(small, "bg-rose-50 text-rose-700 hover:bg-rose-100")}
@@ -131,7 +137,10 @@ export function ResetSchoolPasswordButton({ id, name }: { id: string; name: stri
   const [pending, start] = useTransition();
   const [pw, setPw] = useState<string | null>(null);
   return pw ? (
-    <span className="rounded-full bg-amber-100 px-3 py-1 font-mono text-xs font-bold text-amber-900" title="Share this with the school; they can keep using it">
+    <span
+      className="rounded-full bg-amber-100 px-3 py-1 font-mono text-xs font-bold text-amber-900"
+      title="Share this with the school; they can keep using it"
+    >
       New password {pw}
     </span>
   ) : (
@@ -176,26 +185,62 @@ export function ResetPinButton({ id, regNo }: { id: string; regNo: string }) {
 
 export function BulkVerifyForm() {
   const [state, action, pending] = useActionState<BulkState, FormData>(bulkVerifyAction, {});
+  const [raw, setRaw] = useState("");
+  const rows = state.raw && state.raw !== raw ? [] : (state.rows ?? []);
   return (
     <form action={action} className="space-y-3">
+      <a className="inline-block text-sm font-semibold underline" href="/bulk-verify.csv" download>
+        Download sample CSV (2 rows)
+      </a>
       <textarea
         name="utrs"
+        value={raw}
+        onChange={(e) => setRaw(e.target.value)}
         rows={6}
-        className={cn(inputCls, "font-mono text-sm")}
-        placeholder={"Paste UTR numbers or copy-paste rows from your bank / UPI statement.\nEvery matching pending payment will be verified."}
+        className={cn(inputCls, "font-mono")}
+        placeholder="434512345678,CREDIT,499.00"
       />
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={pending} className={btn("primary", "sm")}>
-          {pending ? "Matching…" : "Verify matching payments"}
+      <button disabled={pending} className={btn("outline", "sm")}>
+        Preview statement
+      </button>
+      {state.message && <p role="status">{state.message}</p>}
+      {[false, true].map((exception) => {
+        const group = rows.filter((r) => !!r.issue === exception);
+        return (
+          group.length > 0 && (
+            <div className="overflow-auto" key={String(exception)}>
+              <table className="w-full text-left text-sm">
+                <caption>{exception ? "Exceptions · manual review" : "Clean matches"}</caption>
+                <thead>
+                  <tr>
+                    <th>Row</th>
+                    <th>UTR</th>
+                    <th>Amount</th>
+                    <th>Expected</th>
+                    <th>Review</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {group.map((r, i) => (
+                    <tr key={i}>
+                      <td>{r.number}</td>
+                      <td>{r.ref}</td>
+                      <td>{r.amount}</td>
+                      <td>{r.expected}</td>
+                      <td>{r.issue || (r.school ? "School" : "Student")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        );
+      })}
+      {rows.some((r) => !r.issue) && (
+        <button disabled={pending} name="intent" value="commit" className={btn("primary", "sm")}>
+          Verify clean matches
         </button>
-        {state.message && <span className="text-sm text-ink/60">{state.message}</span>}
-        {state.matched != null && (
-          <span className="text-sm font-semibold text-emerald-700">
-            ✓ {state.matched} verified
-            {state.unmatched?.length ? <span className="font-normal text-ink/50"> · {state.unmatched.length} 12-digit numbers had no pending match</span> : null}
-          </span>
-        )}
-      </div>
+      )}
     </form>
   );
 }
@@ -218,7 +263,12 @@ export function AttemptActions({ id, status }: { id: string; status: string }) {
         </button>
       )}
       {status === "disqualified" && (
-        <button type="button" disabled={pending} onClick={() => start(() => restoreAttemptAction(id))} className={cn(small, "bg-ink/5 hover:bg-ink/10")}>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => start(() => restoreAttemptAction(id))}
+          className={cn(small, "bg-ink/5 hover:bg-ink/10")}
+        >
           <Undo2 className="h-3.5 w-3.5" /> Restore
         </button>
       )}

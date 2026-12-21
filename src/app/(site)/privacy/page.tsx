@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
+import { seo } from "@/lib/seo";
 import { ProsePage } from "@/components/prose-page";
 import { site } from "@/lib/config";
 
-export const metadata: Metadata = { title: "Privacy policy", alternates: { canonical: "/privacy" } };
+export const metadata = seo("/privacy");
 
 export default function PrivacyPage() {
   return (
-    <ProsePage eyebrow="Policies" title="Privacy policy" updated="19 November 2026">
+    <ProsePage eyebrow="Policies" title="Privacy policy" updated="21 December 2026">
       <p>
         {site.organiser} (&ldquo;we&rdquo;) runs the {site.name}. Most participants are children, so we collect as little as possible and only
         with a parent&apos;s or guardian&apos;s consent.
@@ -28,18 +28,18 @@ export default function PrivacyPage() {
         <li>To issue certificates and let anyone verify them.</li>
         <li>To send each class topper their gift voucher, using the email or mobile number given at registration (or through the school).</li>
         <li>
-          To email the parent about this competition: the registration number, payment confirmation, exam confirmation, results and PIN resets. We
+          To email the parent about this competition: the registration number, payment verification, slot booking confirmation, results and PIN resets. We
           do not send marketing without separate permission.
         </li>
       </ul>
       <h2>What is public</h2>
       <p>
         For students who finish in the top 3 of a category, we show first name, last initial, city, state, score and time in the Hall of Fame. The
-        certificate verification page shows the full name, city, award and score for a certificate number.
+        certificate verification page shows the full name, city, state, class, award, rank and score to anyone with the certificate number or QR code.
       </p>
       <h2>Sharing</h2>
       <p>
-        We do not sell or rent personal data. Data is stored on our own server, and emails are delivered through our email provider (Resend), only
+        Schools that register students can see their details, login PINs, exam slots and results. We do not sell or rent personal data. Data is stored on our own server, and emails are delivered through our email provider (Resend), only
         to run this competition.
       </p>
       <h2>Retention</h2>
@@ -49,7 +49,7 @@ export default function PrivacyPage() {
       </p>
       <h2>Your rights</h2>
       <p>
-        A parent/guardian can ask us to see, correct or delete their child&apos;s data, or withdraw consent, by writing to {site.contact.email}.
+        A parent/guardian can ask us to see, correct or delete their child&apos;s data, or withdraw consent, by writing to <a href={`mailto:${site.contact.email}?subject=Registration%20correction`}>{site.contact.email}</a>.
         Deleting data before results removes the student from the competition.
       </p>
       <h2>Contact</h2>

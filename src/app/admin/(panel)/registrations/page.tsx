@@ -33,6 +33,7 @@ async function Registrations({ searchParams }: { searchParams: PageProps<"/admin
   const pay = str("pay");
   const grade = str("grade");
   const schoolId = str("school");
+  const inviteId = str("invite");
   const page = Math.max(1, Number(str("page")) || 1);
 
   const where: SQL[] = [];
@@ -54,6 +55,7 @@ async function Registrations({ searchParams }: { searchParams: PageProps<"/admin
   if ((PAYMENT_STATUSES as readonly string[]).includes(pay)) where.push(eq(schema.registrations.paymentStatus, pay as (typeof PAYMENT_STATUSES)[number]));
   if (grade) where.push(eq(schema.registrations.grade, grade));
   if (schoolId) where.push(eq(schema.registrations.schoolId, schoolId));
+  if (inviteId) where.push(eq(schema.registrations.inviteId, inviteId));
   const cond = where.length ? and(...where) : undefined;
 
   const [{ n }] = await db.select({ n: count() }).from(schema.registrations).where(cond);
@@ -66,7 +68,7 @@ async function Registrations({ searchParams }: { searchParams: PageProps<"/admin
     .offset((page - 1) * PAGE);
   const pages = Math.max(1, Math.ceil(n / PAGE));
   const qs = (p: number) => {
-    const u = new URLSearchParams({ q, pay, grade, ...(schoolId ? { school: schoolId } : {}), page: String(p) });
+    const u = new URLSearchParams({ q, pay, grade, ...(schoolId ? { school: schoolId } : {}), ...(inviteId ? { invite: inviteId } : {}), page: String(p) });
     return `/admin/registrations?${u.toString()}`;
   };
 
@@ -78,6 +80,7 @@ async function Registrations({ searchParams }: { searchParams: PageProps<"/admin
       </div>
       <form className="grid gap-2 rounded-2xl bg-white p-3 ring-1 ring-ink/8 sm:grid-cols-[2fr_1fr_1fr_auto]">
         {schoolId && <input type="hidden" name="school" value={schoolId} />}
+        {inviteId && <input type="hidden" name="invite" value={inviteId} />}
         <input name="q" defaultValue={q} placeholder="Search name, reg no, phone, email, city, UTR…" className={inputCls} />
         <select name="pay" defaultValue={pay} className={inputCls}>
           <option value="">Any payment</option>
@@ -139,7 +142,7 @@ async function Registrations({ searchParams }: { searchParams: PageProps<"/admin
                 </td>
                 <td className="px-4 py-3">
                   <Badge tone={payTone(r.paymentStatus)}>{r.paymentStatus}</Badge>
-                  <p className="mt-1 text-[11px] text-ink/50">{r.schoolId ? "via school" : rupees(r.feeAmount)}</p>
+                  <p className="mt-1 text-[11px] text-ink/50">{r.schoolId ? "via school" : r.inviteId ? "free invite" : rupees(r.feeAmount)}</p>
                   {r.utr && <p className="mt-1 font-mono text-[11px] text-ink/50">{r.utr}</p>}
                   {(() => {
                     const slot = slotAt(r.slotStart);

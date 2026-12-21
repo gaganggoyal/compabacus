@@ -1,19 +1,17 @@
 import { BadgeCheck, CalendarClock, Printer, Users } from "lucide-react";
-import type { Metadata } from "next";
+import { seo } from "@/lib/seo";
 import Link from "next/link";
 import { SchoolRegisterForm } from "@/components/forms/school-forms";
 import { OfferCountdown } from "@/components/offer-countdown";
 import { OfferBadge, PriceTag } from "@/components/pricing";
 import { Card, Eyebrow } from "@/components/ui";
-import { pricing, site } from "@/lib/config";
-import { rupees } from "@/lib/pricing";
+import { Suspense } from "react";
+import { requestNow } from "@/lib/now";
+import { seatsAvailable, seatsClosed } from "@/lib/slots-server";
+import { offerLive } from "@/lib/pricing";
 import { pricingSnapshot } from "@/lib/pricing-cache";
 
-export const metadata: Metadata = {
-  title: "Register your school",
-  description: `Create a school account for the ${site.name}: ${rupees(pricing.school.offer)} launch price (regular ${rupees(pricing.school.regular)}) for unlimited students.`,
-  alternates: { canonical: "/schools/register" },
-};
+export const metadata = seo("/schools/register");
 
 export default async function SchoolRegisterPage() {
   const price = await pricingSnapshot();
@@ -31,7 +29,15 @@ export default async function SchoolRegisterPage() {
             .
           </p>
           <Card className="mt-8 p-6 sm:p-10">
-            <SchoolRegisterForm />
+            <Suspense
+              fallback={
+                <div className="min-h-screen" role="status">
+                  Checking seats…
+                </div>
+              }
+            >
+              <RegistrationGate />
+            </Suspense>
           </Card>
         </div>
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
@@ -67,4 +73,9 @@ export default async function SchoolRegisterPage() {
       </div>
     </div>
   );
+}
+
+async function RegistrationGate() {
+  const now = await requestNow();
+  return (await seatsAvailable()) ? <SchoolRegisterForm initialOffer={offerLive(now)} /> : <p role="alert">{seatsClosed}</p>;
 }

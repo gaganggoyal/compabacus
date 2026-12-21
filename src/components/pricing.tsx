@@ -1,3 +1,6 @@
+"use client";
+
+import { useOfferLive } from "./offer-countdown";
 import { Tag } from "lucide-react";
 import { pricing } from "@/lib/config";
 import { OFFER_END_LABEL, type Plan, rupees, savingPercent } from "@/lib/pricing";
@@ -12,7 +15,7 @@ const SIZES = {
 /** "₹499 ₹10": the regular price struck through next to the launch-offer price. */
 export function PriceTag({
   plan,
-  offerLive,
+  offerLive: initialOffer,
   size = "md",
   dark,
   className,
@@ -23,6 +26,7 @@ export function PriceTag({
   dark?: boolean;
   className?: string;
 }) {
+  const offerLive = useOfferLive(initialOffer);
   const p = pricing[plan];
   const s = SIZES[size];
   return (
@@ -41,8 +45,9 @@ export function PriceTag({
   );
 }
 
-/** "Launch offer · 98% off · ends 25 Dec" */
-export function OfferBadge({ plan, offerLive, dark, className }: { plan: Plan; offerLive: boolean; dark?: boolean; className?: string }) {
+/** "Offer deadline and percentage saved" */
+export function OfferBadge({ plan, offerLive: initialOffer, dark, className }: { plan: Plan; offerLive: boolean; dark?: boolean; className?: string }) {
+  const offerLive = useOfferLive(initialOffer);
   if (!offerLive) return null;
   return (
     <span

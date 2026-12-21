@@ -46,7 +46,7 @@ export const schedule = {
 } as const;
 
 /**
- * Fees in rupees. The launch offer is real: from `offerEndsAt` new sign-ups pay the regular price.
+ * Fees in rupees. The launch offer is real: after `offerEndsAt` and the grace period new sign-ups pay the regular price.
  * Each registration stores the fee it was created with, so anyone who signed up during the offer keeps it.
  */
 export const pricing = {

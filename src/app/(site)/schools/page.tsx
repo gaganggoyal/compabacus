@@ -12,30 +12,25 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
-import type { Metadata } from "next";
+import { seo, ORIGIN, faqSchema } from "@/lib/seo";
 import Link from "next/link";
 import { WhatsAppIcon, whatsappLink } from "@/components/brand";
 import { JsonLd } from "@/components/json-ld";
 import { OfferCountdown } from "@/components/offer-countdown";
 import { OfferBadge, PriceTag } from "@/components/pricing";
 import { Card, SectionTitle, btn, cn } from "@/components/ui";
-import { pricing, site } from "@/lib/config";
-import { OFFER_END_LABEL, rupees } from "@/lib/pricing";
+import { site } from "@/lib/config";
+import { OFFER_END_LABEL } from "@/lib/pricing";
 import { pricingSnapshot } from "@/lib/pricing-cache";
 
-export const metadata: Metadata = {
-  title: `School registration: unlimited students for ${rupees(pricing.school.offer)}`,
-  description: `Register your whole school for the ${site.name}. One fee of ${rupees(pricing.school.offer)} (regular ${rupees(pricing.school.regular)}) covers any number of students, Nursery to Class 12. Bulk-add students, print login slips and book exam slots for a whole class.`,
-  alternates: { canonical: "/schools" },
-  openGraph: { url: "/schools", title: `Register your school · ${site.name}` },
-};
+export const metadata = seo("/schools");
 
 const STEPS = [
   { icon: School, t: "Create a school account", d: "Two minutes: school name, contact person and a password." },
-  { icon: IndianRupee, t: `Pay once by UPI`, d: "One payment covers every student you add. Nothing to collect from parents." },
+  { icon: IndianRupee, t: `Pay once by UPI`, d: "We check availability before payment. The school fee covers all students but holds no seats. Book each student into an open slot." },
   { icon: FileSpreadsheet, t: "Add your students", d: "One by one, or paste a class list straight from Excel or Google Sheets." },
   { icon: Printer, t: "Print login slips", d: "Every student gets a registration number and PIN, ready to hand out." },
-  { icon: CalendarClock, t: "Book exam slots", d: "Book one slot for a whole class, e.g. your computer lab on a Saturday morning." },
+  { icon: CalendarClock, t: "Book exam slots", d: "Book a class together if enough seats remain, or split it across open slots." },
   { icon: Trophy, t: "Results on 1 January", d: "Every student gets a verified e-certificate, and each class topper wins a surprise gift voucher." },
 ];
 
@@ -64,13 +59,14 @@ export default async function SchoolsPage() {
   const price = await pricingSnapshot();
   return (
     <>
+      <JsonLd data={faqSchema(FAQ)} />
       <JsonLd
         data={{
           "@context": "https://schema.org",
           "@type": "BreadcrumbList",
           itemListElement: [
-            { "@type": "ListItem", position: 1, name: site.shortName, item: site.url },
-            { "@type": "ListItem", position: 2, name: "Schools", item: `${site.url}/schools` },
+            { "@type": "ListItem", position: 1, name: site.shortName, item: ORIGIN },
+            { "@type": "ListItem", position: 2, name: "Schools", item: `${ORIGIN}/schools` },
           ],
         }}
       />

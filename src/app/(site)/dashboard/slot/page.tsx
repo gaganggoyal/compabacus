@@ -1,3 +1,4 @@
+import { CheckoutHelp } from "@/components/booking-next-step";
 import { ArrowLeft, Info } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -65,6 +66,7 @@ async function BookSlot() {
         </Card>
       ) : (
         <div className="mt-8">
+          {!current && <CheckoutHelp />}
           <SlotPicker counts={await bookedCounts()} asOf={now} current={current?.id} action={bookSlotAction} submitLabel={current ? "Move to" : "Book"} />
           <p className="mt-5 flex max-w-2xl items-start gap-2 text-sm text-ink/55">
             <Info className="mt-0.5 h-4 w-4 shrink-0" /> Each slot has {slotRules.capacity} seats. Seat counts are live bookings. We email the parent a confirmation

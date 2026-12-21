@@ -37,9 +37,10 @@ import { AWARD_META, fmtDate, fmtDateTime, fmtDuration } from "@/lib/format";
 import { rupees } from "@/lib/pricing";
 import { resultsLive } from "@/lib/results";
 import { calendarLink, slotAt, slotDay, slotHours, slotLabel, slotTime } from "@/lib/slots";
+import {Readiness} from "@/components/readiness";
 import { type ExamGate, examGate, freshAttempt } from "@/lib/student-view";
 
-export const metadata: Metadata = { title: "My dashboard" };
+export const metadata: Metadata = { title: "My dashboard", robots: { index: false } };
 
 export default function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   return (
@@ -124,6 +125,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/dashboard
         <div className="space-y-6">
           {live && attempt && <ResultCard attempt={attempt} fromSchool={!!reg.schoolId} />}
           <ExamCard reg={reg} attempt={attempt} gate={gate} live={live} />
+          {!attempt && <Readiness/>}
           <PaymentCard reg={reg} schoolName={school?.name} />
         </div>
         <div className="space-y-6">
@@ -198,13 +200,26 @@ function PaymentCard({ reg, schoolName }: { reg: Registration; schoolName?: stri
       </Card>
     );
   }
+  if (reg.inviteId && s === "verified") {
+    return (
+      <Card className="p-6 sm:p-8">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="font-display text-xl font-bold">Registration · free</p>
+            <p className="mt-1 text-sm text-ink/60">You registered with a free invite link. Nothing to pay. Check your exam slot below.</p>
+          </div>
+          <Badge tone="emerald">Free</Badge>
+        </div>
+      </Card>
+    );
+  }
   return (
     <Card className="p-6 sm:p-8">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="font-display text-xl font-bold">Payment · {fee}</p>
           <p className="mt-1 text-sm text-ink/60">
-            {s === "verified" && "Payment received and verified. You're all set!"}
+            {s === "verified" && "Payment verified. Check your exam slot below."}
             {s === "submitted" && "We're verifying your UPI reference (usually within 24 hours). You can book your slot and take the exam meanwhile."}
             {s === "unpaid" && `Pay ${fee} by UPI QR to confirm your registration and unlock slot booking.`}
             {s === "rejected" && (reg.paymentNote ?? "We couldn't verify your payment. Please check the UPI reference and submit again.")}
@@ -251,7 +266,7 @@ function ExamCard({ reg, attempt, gate, live }: { reg: Registration; attempt: At
         {gate.kind === "book" && (
           <>
             <p className="mt-2 text-ink/60">
-              Next step: pick a one-hour slot in December. {first} can start the exam any time during that hour. Popular evening and weekend
+              Book a one-hour December slot now. Payment does not hold a seat. {first} can start the exam any time during that hour. Popular evening and weekend
               slots fill first.
             </p>
             <Link href="/dashboard/slot" className={cn(btn("primary", "lg"), "mt-6")}>

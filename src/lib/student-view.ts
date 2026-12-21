@@ -2,7 +2,7 @@ import "server-only";
 import { examTestMode, phaseAt } from "./config";
 import type { Attempt, Registration } from "./db/schema";
 import { SUBMIT_GRACE_MS, attemptFor, finalizeAttempt, parseAnswers } from "./exam/server";
-import { type Slot, slotAt, slotDay, slotHours } from "./slots";
+import { FINAL_CUTOFF, type Slot, slotAt, slotDay, slotHours } from "./slots";
 
 /** Loads the student's attempt, auto-submitting it first if time ran out. */
 export async function freshAttempt(reg: Registration, now: number): Promise<Attempt | undefined> {
@@ -50,7 +50,7 @@ export function examGate(reg: Registration, attempt: Attempt | undefined, now: n
 
 /** Booking (or moving) a slot is allowed until the attempt starts. */
 export function canBookSlot(reg: Registration, attempt: Attempt | undefined, now: number) {
-  if (attempt || !isPaid(reg)) return false;
+  if (now >= FINAL_CUTOFF || attempt || !isPaid(reg)) return false;
   const phase = phaseAt(now);
   return examTestMode() || phase === "upcoming" || phase === "live";
 }

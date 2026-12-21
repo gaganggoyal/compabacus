@@ -1,24 +1,17 @@
 import { ArrowRight, CalendarClock, Clock, RefreshCcw, School } from "lucide-react";
-import type { Metadata } from "next";
+import { seo, ORIGIN } from "@/lib/seo";
 import Link from "next/link";
 import { JsonLd } from "@/components/json-ld";
 import { SlotPicker } from "@/components/slots/slot-picker";
 import { SectionTitle, btn } from "@/components/ui";
 import { site, slotRules } from "@/lib/config";
-import { rupees } from "@/lib/pricing";
-import { pricingSnapshot } from "@/lib/pricing-cache";
 import { ALL_SLOTS } from "@/lib/slots";
 import { availabilitySnapshot } from "@/lib/slots-server";
 
-export const metadata: Metadata = {
-  title: "December exam schedule & slots",
-  description: `Pick a one-hour exam slot for the ${site.name}: ${ALL_SLOTS.length} slots across 1–31 December 2026, mornings, evenings and weekends, ${slotRules.capacity} seats each.`,
-  alternates: { canonical: "/schedule" },
-  openGraph: { url: "/schedule", title: `Exam schedule · ${site.name}` },
-};
+export const metadata = seo("/schedule");
 
 export default async function SchedulePage() {
-  const [{ counts, asOf }, price] = await Promise.all([availabilitySnapshot(), pricingSnapshot()]);
+  const {counts,asOf} = await availabilitySnapshot();
   return (
     <>
       <JsonLd
@@ -26,13 +19,13 @@ export default async function SchedulePage() {
           "@context": "https://schema.org",
           "@type": "BreadcrumbList",
           itemListElement: [
-            { "@type": "ListItem", position: 1, name: site.shortName, item: site.url },
-            { "@type": "ListItem", position: 2, name: "Exam schedule", item: `${site.url}/schedule` },
+            { "@type": "ListItem", position: 1, name: site.shortName, item: ORIGIN },
+            { "@type": "ListItem", position: 2, name: "Exam schedule", item: `${ORIGIN}/schedule` },
           ],
         }}
       />
       <div className="container-x py-12 sm:py-16">
-        <SectionTitle
+        <SectionTitle as="h1"
           eyebrow="Exam schedule · December 2026"
           title="Pick your one-hour exam slot"
           sub={`The championship runs in ${ALL_SLOTS.length} slots across December: evenings on school days, more choice at weekends. Each slot has ${slotRules.capacity} seats, and the counts below are real bookings.`}
@@ -53,7 +46,7 @@ export default async function SchedulePage() {
         </div>
         <div className="mt-10 flex flex-col gap-3 sm:flex-row">
           <Link href="/register" className={btn("gold", "lg")}>
-            Register · {rupees(price.individual)} <ArrowRight className="h-4 w-4" />
+            Register <ArrowRight className="h-4 w-4" />
           </Link>
           <Link href="/schools" className={btn("outline", "lg")}>
             <School className="h-4 w-4" /> Booking for a school?

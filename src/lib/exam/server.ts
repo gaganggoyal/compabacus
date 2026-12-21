@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, lt } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import { db, schema } from "../db";
 import type { Attempt } from "../db/schema";
 import { notifyExamSubmitted } from "../email/notify";
@@ -51,8 +51,8 @@ export async function finalizeAttempt(attempt: Attempt, answers: Answers, focusL
       score,
       maxScore: max,
       timeTakenMs: Math.max(0, submittedAt - attempt.startedAt.getTime()),
-      focusLosses: losses,
-      flagged: attempt.flagged || losses >= FLAG_FOCUS_LOSSES,
+      focusLosses: sql`max(focus_losses, ${losses})`,
+      flagged: sql`flagged or max(focus_losses, ${losses}) >= ${FLAG_FOCUS_LOSSES}`,
     })
     .where(and(eq(schema.attempts.id, attempt.id), eq(schema.attempts.status, "in_progress")));
   // Only the request that actually closed the attempt sends the confirmation.

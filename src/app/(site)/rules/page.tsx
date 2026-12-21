@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import { seo, faqSchema } from "@/lib/seo";
+import { JsonLd } from "@/components/json-ld";
 import { ProsePage } from "@/components/prose-page";
 import { Card } from "@/components/ui";
 import { pricing, schedule, site, slotRules, toppersReward } from "@/lib/config";
@@ -6,11 +7,13 @@ import { GRADES, STAGES, describeSection, totalQuestions } from "@/lib/exam/pape
 import { fmtDateTime } from "@/lib/format";
 import { OFFER_END_LABEL, rupees } from "@/lib/pricing";
 
-export const metadata: Metadata = {
-  title: "Rules & syllabus",
-  description: `Rules, class-wise syllabus, exam slots, scoring and awards of the ${site.name}.`,
-  alternates: { canonical: "/rules" },
-};
+export const metadata = seo("/rules");
+
+const questions = [
+  { q: "When does booking close?", a: "Booking closes ten minutes before the end of each slot. The final cutoff is 7:50 PM IST on 31 December 2026, or earlier if all seats fill." },
+  { q: "What happens if I leave during a Flash Round?", a: "If you leave during the countdown, you can restart it. Once the first number appears, leaving ends playback and you cannot replay that sum." },
+  { q: "How are ties decided?", a: "For equal scores, the faster student ranks higher. If times also match, the earlier submission wins. Identical submissions are ordered by a stable record ID." },
+];
 
 export default function RulesPage() {
   return (
@@ -65,7 +68,7 @@ export default function RulesPage() {
       <ul>
         <li>
           The exam runs between <strong>{fmtDateTime(schedule.examStart)}</strong> and <strong>{fmtDateTime(schedule.examEnd)}</strong> IST, in
-          one-hour slots. After paying, each student books one slot ({slotRules.capacity} seats per slot, first come, first served).
+          one-hour slots. Payment does not hold a seat. As soon as you submit the UPI reference, book one slot per student ({slotRules.capacity} seats per slot, first come, first served).
         </li>
         <li>The exam can only be started during the booked slot. A student who misses their slot may book another open slot before the window closes.</li>
         <li>A slot can be changed any time before the exam is started.</li>
@@ -119,6 +122,9 @@ export default function RulesPage() {
         If a genuine technical problem on our side prevents a student from completing the exam, contact us within 24 hours. We may, at our
         discretion, allow a fresh attempt. Problems with the participant&apos;s own device or internet connection are not grounds for a re-test.
       </p>
+      <h2>Frequently asked questions</h2>
+      <JsonLd data={faqSchema(questions)} />
+      {questions.map(({q,a}) => <details key={q}><summary className="cursor-pointer font-bold">{q}</summary><p>{a}</p></details>)}
     </ProsePage>
   );
 }

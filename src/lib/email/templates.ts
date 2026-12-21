@@ -75,9 +75,11 @@ ${esc(site.shortName)} &middot; founded by ${esc(foundersLine())} &middot; ${esc
 const EXAM_WINDOW = `${fmtDate(times.examStart, { day: "numeric", month: "long", year: undefined })} to ${fmtDate(times.examEnd, { day: "numeric", month: "long", year: "numeric" })}`;
 const RESULTS_AT = `${fmtDate(times.resultsAt, { day: "numeric", month: "long", year: "numeric" })}, 12:00 AM IST`;
 
-type Reg = Pick<Registration, "id" | "regNo" | "studentName" | "parentName" | "grade" | "email" | "paymentNote" | "feeAmount" | "slotStart" | "schoolId">;
+type Reg = Pick<Registration, "id" | "regNo" | "studentName" | "parentName" | "grade" | "email" | "paymentNote" | "feeAmount" | "slotStart" | "schoolId"> &
+  Partial<Pick<Registration, "inviteId">>;
 
 export function registeredEmail(r: Reg, upi: { vpa: string; ready: boolean }): EmailMessage {
+  if (r.inviteId) return freeRegisteredEmail(r);
   const fee = rupees(r.feeAmount);
   return render(r.email!, `${r.studentName} is registered · ${r.regNo}`, `Registration number ${r.regNo}. Next step: pay ${fee} to confirm.`, [
     { h: `Welcome to ${site.shortName}!` },
@@ -93,10 +95,33 @@ export function registeredEmail(r: Reg, upi: { vpa: string; ready: boolean }): E
     { p: "Keep this email. You log in with the registration number above and the 6-digit PIN you created. We never send your PIN by email." },
     {
       p: upi.ready
-        ? `Next step: pay ${fee} by UPI to ${upi.vpa}, then enter the 12-digit UPI reference number (UTR) on the payment page. After that, book a one-hour exam slot in December.`
-        : `Next step: pay ${fee} by UPI on the payment page, then enter the 12-digit UPI reference number (UTR). After that, book a one-hour exam slot in December.`,
+        ? `Next step: pay ${fee} by UPI after checking available seats on your dashboard, then enter the 12-digit UPI reference number (UTR) on the payment page. Book your December slot immediately. Payment does not hold a seat.`
+        : `Next step: pay ${fee} by UPI on the payment page, then enter the 12-digit UPI reference number (UTR). Book your December slot immediately. Payment does not hold a seat.`,
     },
     { button: `Pay ${fee} and confirm`, href: abs("/dashboard/payment") },
+    { link: "Practise with free mock tests", href: abs(`/practice?class=${r.grade}`) },
+  ]);
+}
+
+/** Registered through a free invite link: nothing to pay, the next step is booking a slot. */
+function freeRegisteredEmail(r: Reg): EmailMessage {
+  const g = gradeById(r.grade);
+  return render(r.email!, `${r.studentName} is registered · ${r.regNo}`, `Registration number ${r.regNo}. Free registration. Next step: book your exam slot.`, [
+    { h: `Welcome to ${site.shortName}!` },
+    { p: `Hi ${firstName(r.parentName)}, thank you for registering ${r.studentName} for the ${site.name}. Your registration is free, so there is nothing to pay.` },
+    {
+      facts: [
+        ["Registration number", r.regNo],
+        ["Student", r.studentName],
+        ["Class", gradeLabel(r.grade)],
+        ...(g ? ([["Paper", `${totalQuestions(g.paper)} multiple-choice questions · ${g.paper.durationSec / 60} minutes`]] as [string, string][]) : []),
+        ["Exam window", `${EXAM_WINDOW}, online from home`],
+        ["Results", RESULTS_AT],
+      ],
+    },
+    { p: "Keep this email. You log in with the registration number above and the 6-digit PIN you created. We never send your PIN by email." },
+    { p: "Next step: book a one-hour exam slot in December. Seats in each slot are limited, so book now." },
+    { button: "Book your exam slot", href: abs("/dashboard/slot") },
     { link: "Practise with free mock tests", href: abs(`/practice?class=${r.grade}`) },
   ]);
 }
@@ -104,9 +129,9 @@ export function registeredEmail(r: Reg, upi: { vpa: string; ready: boolean }): E
 export function paymentVerifiedEmail(r: Reg): EmailMessage {
   const g = gradeById(r.grade);
   const slot = slotAt(r.slotStart);
-  return render(r.email!, `Payment verified: ${r.studentName} is confirmed`, slot ? `Exam slot: ${slotLabel(slot)}.` : "Next: book your exam slot.", [
-    { h: "You're all set!" },
-    { p: `Hi ${firstName(r.parentName)}, we have verified the ${rupees(r.feeAmount)} payment for ${r.studentName} (${r.regNo}). ${r.studentName} is confirmed for the ${gradeLabel(r.grade)} paper.` },
+  return render(r.email!, `Payment verified for ${r.studentName}`, slot ? `Exam slot: ${slotLabel(slot)}.` : "Next: book your exam slot.", [
+    { h: slot ? "Your slot is booked" : "Book your exam slot now" },
+    { p: `Hi ${firstName(r.parentName)}, we have verified the ${rupees(r.feeAmount)} payment for ${r.studentName} (${r.regNo}). ${slot ? "" : "Payment does not hold a seat. Book an open slot immediately."}` },
     {
       facts: [
         ...(g ? ([["Paper", `${totalQuestions(g.paper)} multiple-choice questions · ${g.paper.durationSec / 60} minutes`]] as [string, string][]) : []),
@@ -154,7 +179,7 @@ export function schoolRegisteredEmail(s: SchoolMsg, upi: { vpa: string; ready: b
     },
     {
       p: upi.ready
-        ? `Next step: pay ${fee} by UPI to ${upi.vpa}, then enter the 12-digit UPI reference number (UTR) in your school dashboard.`
+        ? `Next step: pay ${fee} by UPI after checking available seats on your dashboard, then enter the 12-digit UPI reference number (UTR) in your school dashboard.`
         : `Next step: pay ${fee} by UPI from your school dashboard, then enter the 12-digit UPI reference number (UTR).`,
     },
     { p: "You can add students right away. Every student gets a registration number and PIN that you can print as login slips." },
@@ -163,8 +188,8 @@ export function schoolRegisteredEmail(s: SchoolMsg, upi: { vpa: string; ready: b
 }
 
 export function schoolPaymentVerifiedEmail(s: SchoolMsg): EmailMessage {
-  return render(s.email, `Payment verified: ${s.name} is confirmed`, "Your students can now book exam slots.", [
-    { h: "Your school is confirmed!" },
+  return render(s.email, `Payment verified for ${s.name}`, "Your students can now book exam slots.", [
+    { h: "Payment verified. Book student slots now." },
     { p: `Hi ${firstName(s.contactName)}, we have verified the ${rupees(s.feeAmount)} payment for ${s.name} (${s.code}). Every student you add is covered.` },
     { p: "Next: add your students, print their login slips, and book a one-hour exam slot for each student (or let them book it themselves)." },
     { button: "Open school dashboard", href: abs("/schools/dashboard") },

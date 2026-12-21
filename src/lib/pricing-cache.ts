@@ -1,6 +1,6 @@
 import "server-only";
 import { cacheLife } from "next/cache";
-import { displayPrice, offerLive } from "./pricing";
+import { OFFER_END, displayPrice, offerLive } from "./pricing";
 
 /**
  * Current prices for server-rendered pages. Cached briefly so pages can stay static,
@@ -8,8 +8,9 @@ import { displayPrice, offerLive } from "./pricing";
  */
 export async function pricingSnapshot() {
   "use cache";
-  cacheLife({ stale: 60, revalidate: 300, expire: 3600 });
   const now = Date.now();
+  const expire = now < OFFER_END ? Math.min(3600, Math.max(300, Math.floor((OFFER_END - now) / 1000))) : 3600;
+  cacheLife({ stale: 30, revalidate: Math.min(300, expire - 1), expire });
   return {
     offerLive: offerLive(now),
     individual: displayPrice("individual", now),

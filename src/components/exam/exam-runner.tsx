@@ -7,7 +7,12 @@ import { btn, cn } from "@/components/ui";
 import type { Answers, ClientPaper, ClientQuestion } from "@/lib/exam/generator";
 import { fmtClock } from "@/lib/format";
 
-type SaveFn = (answers: Answers, focusLosses: number) => Promise<{ ok: boolean; serverNow: number; closed?: boolean; error?: string }>;
+type SaveFn = (
+  answers: Answers,
+  focusLosses: number,
+  seq: number,
+  played: string[],
+) => Promise<{ ok: boolean; serverNow: number; closed?: boolean; error?: string }>;
 
 export type RunnerProps = {
   paper: ClientPaper;
@@ -15,12 +20,14 @@ export type RunnerProps = {
   subtitle?: string;
   deadline: number;
   serverNow: number;
+  initialSeq?: number;
+  initialPlayed?: string[];
   initialAnswers?: Answers;
   initialFocusLosses?: number;
   storageKey: string;
   trackFocus?: boolean;
   onSave?: SaveFn;
-  onSubmit: (answers: Answers, focusLosses: number) => Promise<void> | void;
+  onSubmit: (answers: Answers, focusLosses: number, seq: number, times: Record<string, number>) => Promise<void> | void;
 };
 
 type Item = { sectionIndex: number; q: ClientQuestion; n: number };
@@ -29,35 +36,40 @@ const LETTERS = "ABCD";
 /** Pause after tapping an option before moving on, so the child sees their choice. */
 const ADVANCE_MS = 350;
 
-function readSet(key: string) {
-  try {
-    return new Set<string>(JSON.parse(localStorage.getItem(key) ?? "[]"));
-  } catch {
-    return new Set<string>();
-  }
-}
-
 export function ExamRunner(props: RunnerProps) {
   const { paper, deadline, onSave, onSubmit, trackFocus = false, storageKey } = props;
 
-  const items = useMemo<Item[]>(
-    () => paper.sections.flatMap((s, si) => s.questions.map((q, qi) => ({ sectionIndex: si, q, n: qi + 1 }))),
-    [paper],
-  );
+  const items = useMemo<Item[]>(() => paper.sections.flatMap((s, si) => s.questions.map((q, qi) => ({ sectionIndex: si, q, n: qi + 1 }))), [paper]);
 
   const [answers, setAnswers] = useState<Answers>(props.initialAnswers ?? {});
   const [idx, setIdx] = useState(0);
-  const [focusLosses, setFocusLosses] = useState(props.initialFocusLosses ?? 0);
   const [warn, setWarn] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [saveState, setSaveState] = useState<"saved" | "saving" | "offline">("saved");
-  // Flash questions already played (persisted, so a reload can't replay them) and ones whose numbers have finished.
-  const [flashPlayed, setFlashPlayed] = useState<Set<string>>(() =>
-    typeof window === "undefined" ? new Set() : readSet(`flash:${storageKey}`),
-  );
-  const [flashDone, setFlashDone] = useState<Set<string>>(() => new Set(flashPlayed));
+  const [saveState, setSaveState] = useState<"ready" | "local" | "saving" | "saved" | "offline" | "memory">("ready");
+  const [locked, setLocked] = useState(false);
+  const [flashPlayed, setFlashPlayed] = useState(new Set(props.initialPlayed));
+  const [flashDone, setFlashDone] = useState(flashPlayed);
+  const played = useRef(flashPlayed);
+  const seq = useRef(props.initialSeq ?? 0);
+  const lossesRef = useRef(props.initialFocusLosses ?? 0);
+  const modal = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  function openConfirm(event: React.MouseEvent<HTMLButtonElement>) {
+    trigger.current = event.currentTarget;
+    setConfirm(true);
+  }
+  const visible = confirm || submitting;
+  useEffect(() => {
+    if (!visible) return;
+    const dialog = modal.current!;
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      trigger.current?.focus();
+    };
+  }, [visible]);
 
   // Difference between the server clock and this device's clock, measured on mount and on every save.
   const offset = useRef(0);
@@ -69,16 +81,22 @@ export function ExamRunner(props: RunnerProps) {
   const submitted = useRef(false);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const answersRef = useRef(answers);
-  const lossesRef = useRef(focusLosses);
-  useEffect(() => {
-    answersRef.current = answers;
-    lossesRef.current = focusLosses;
-  }, [answers, focusLosses]);
-
   const remaining = deadline - now;
   const current = items[idx];
   const section = paper.sections[current.sectionIndex];
   const answeredCount = items.filter((it) => (answers[it.q.id] ?? "") !== "").length;
+
+  const times = useRef<Record<string, number>>({});
+  const entered = useRef(0);
+  const recordTime = useCallback(() => {
+    const end = performance.now();
+    times.current[section.id] = (times.current[section.id] ?? 0) + Math.max(0, end - entered.current);
+    entered.current = end;
+  }, [section.id]);
+  useEffect(() => {
+    entered.current = performance.now();
+    return recordTime;
+  }, [recordTime]);
 
   const doSubmit = useCallback(async () => {
     if (submitted.current) return;
@@ -86,14 +104,15 @@ export function ExamRunner(props: RunnerProps) {
     setSubmitting(true);
     setConfirm(false);
     try {
-      await onSubmit(answersRef.current, lossesRef.current);
+      recordTime();
+      await onSubmit(answersRef.current, lossesRef.current, seq.current, { ...times.current });
     } catch {
       submitted.current = false;
       setSubmitting(false);
       setWarn("Could not submit — check your internet and press Submit again. Your answers are saved on this device.");
     }
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  }, [onSubmit]);
+  }, [onSubmit, recordTime]);
 
   // Clock
   useEffect(() => {
@@ -105,32 +124,70 @@ export function ExamRunner(props: RunnerProps) {
     if (remaining <= 0 && !submitted.current) void doSubmit();
   }, [remaining, doSubmit]);
 
-  // Local backup of answers in case of crash/refresh
-  useEffect(() => {
+  const backup = useCallback(() => {
+    dirty.current = true;
+    seq.current++;
+    if (!onSave) return;
     try {
-      localStorage.setItem(`answers:${storageKey}`, JSON.stringify(answers));
-    } catch {}
-  }, [answers, storageKey]);
+      localStorage.setItem(
+        `answers:${storageKey}`,
+        JSON.stringify({
+          seq: seq.current,
+          answers: answersRef.current,
+          played: [...played.current],
+          losses: lossesRef.current,
+        }),
+      );
+      setSaveState("local");
+    } catch {
+      setSaveState("memory");
+    }
+  }, [onSave, storageKey]);
 
   const save = useCallback(async () => {
     if (!onSave || !dirty.current || submitted.current) return;
+    const sent = seq.current;
     dirty.current = false;
     setSaveState("saving");
     try {
-      const r = await onSave(answersRef.current, lossesRef.current);
+      const r = await onSave(answersRef.current, lossesRef.current, sent, [...played.current]);
+      if (sent !== seq.current || submitted.current) return;
       offset.current = r.serverNow - Date.now();
       if (r.closed) {
-        submitted.current = true;
         window.location.reload();
         return;
       }
-      setSaveState(r.ok ? "saved" : "offline");
-      if (!r.ok) dirty.current = true;
+      if (!r.ok) throw new Error();
+      setSaveState("saved");
     } catch {
+      if (sent !== seq.current) return;
       dirty.current = true;
       setSaveState("offline");
     }
   }, [onSave]);
+
+  const restored = useRef(false);
+  useEffect(() => {
+    if (!onSave || restored.current || props.serverNow >= deadline) return;
+    restored.current = true;
+    try {
+      const local = JSON.parse(localStorage.getItem(`answers:${storageKey}`) ?? "null");
+      if (!Number.isSafeInteger(local?.seq) || local.seq <= seq.current || !Array.isArray(local.played)) return;
+      seq.current = local.seq;
+      lossesRef.current = Math.max(lossesRef.current, Number(local.losses) || 0);
+      answersRef.current = { ...answersRef.current, ...local.answers };
+      played.current = new Set([...played.current, ...local.played]);
+      dirty.current = true;
+      queueMicrotask(() => {
+        setAnswers(answersRef.current);
+        setFlashPlayed(played.current);
+        setFlashDone(played.current);
+        void save();
+      });
+    } catch {
+      /* Storage can be unavailable in private browsing. */
+    }
+  }, [deadline, onSave, props.serverNow, save, storageKey]);
 
   // Autosave
   useEffect(() => {
@@ -145,8 +202,8 @@ export function ExamRunner(props: RunnerProps) {
     const onVis = () => {
       if (document.visibilityState === "hidden") {
         if (submitted.current) return;
-        setFocusLosses((n) => n + 1);
-        dirty.current = true;
+        lossesRef.current++;
+        backup();
         void save();
       } else if (!submitted.current) {
         setWarn("You left the exam screen. This is recorded — please stay on this page until you submit.");
@@ -154,7 +211,7 @@ export function ExamRunner(props: RunnerProps) {
     };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
-  }, [trackFocus, save]);
+  }, [trackFocus, save, backup]);
 
   // Warn before closing the tab
   useEffect(() => {
@@ -174,35 +231,33 @@ export function ExamRunner(props: RunnerProps) {
 
   const go = useCallback(
     (i: number) => {
+      if (locked) return;
       if (advanceTimer.current) clearTimeout(advanceTimer.current);
       setIdx(Math.max(0, Math.min(items.length - 1, i)));
       setPaletteOpen(false);
     },
-    [items.length],
+    [items.length, locked],
   );
 
   const choose = useCallback(
     (qid: string, option: number) => {
-      setAnswers((a) => ({ ...a, [qid]: String(option) }));
-      dirty.current = true;
+      answersRef.current = { ...answersRef.current, [qid]: String(option) };
+      setAnswers(answersRef.current);
+      backup();
       if (advanceTimer.current) clearTimeout(advanceTimer.current);
       const from = items.findIndex((it) => it.q.id === qid);
       if (from < items.length - 1) {
         advanceTimer.current = setTimeout(() => setIdx((i) => (i === from ? from + 1 : i)), ADVANCE_MS);
       }
     },
-    [items],
+    [items, backup],
   );
 
   const markFlashPlayed = (id: string) => {
-    setFlashPlayed((s) => {
-      const n = new Set(s);
-      n.add(id);
-      try {
-        localStorage.setItem(`flash:${storageKey}`, JSON.stringify([...n]));
-      } catch {}
-      return n;
-    });
+    played.current = new Set(played.current).add(id);
+    setFlashPlayed(played.current);
+    backup();
+    void save();
   };
 
   const markFlashDone = useCallback((id: string) => setFlashDone((s) => new Set(s).add(id)), []);
@@ -210,7 +265,8 @@ export function ExamRunner(props: RunnerProps) {
   // Keyboard: 1–4 or A–D picks an option, arrows / Enter move between questions.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (confirm || submitting || warn || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "Enter" && e.target instanceof HTMLButtonElement) return;
+      if (locked || confirm || submitting || warn || e.metaKey || e.ctrlKey || e.altKey) return;
       const q = items[idx].q;
       const key = e.key.toLowerCase();
       const pick = "1234".includes(key) ? Number(key) - 1 : "abcd".includes(key) && key.length === 1 ? "abcd".indexOf(key) : -1;
@@ -228,7 +284,7 @@ export function ExamRunner(props: RunnerProps) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [items, idx, confirm, submitting, warn, flashDone, choose, go]);
+  }, [items, idx, locked, confirm, submitting, warn, flashDone, choose, go]);
 
   const lowTime = remaining < 60_000;
 
@@ -243,9 +299,19 @@ export function ExamRunner(props: RunnerProps) {
             {props.subtitle && <p className="truncate text-xs text-ink/50">{props.subtitle}</p>}
           </div>
           {onSave && (
-            <span className="hidden items-center gap-1.5 text-xs font-medium text-ink/50 sm:flex">
+            <span role="status" className="flex items-center gap-1 text-xs font-medium text-ink/75">
               <Wifi className={cn("h-3.5 w-3.5", saveState === "offline" ? "text-rose-500" : "text-emerald-500")} />
-              {saveState === "saving" ? "Saving…" : saveState === "offline" ? "Offline — retrying" : "Saved"}
+              {saveState === "saving"
+                ? "Saving…"
+                : saveState === "offline"
+                  ? "Retrying…"
+                  : saveState === "saved"
+                    ? "Saved"
+                    : saveState === "local"
+                      ? "On this device"
+                      : saveState === "memory"
+                        ? "Unsaved"
+                        : "Ready"}
             </span>
           )}
           <div
@@ -258,7 +324,7 @@ export function ExamRunner(props: RunnerProps) {
           >
             {fmtClock(remaining)}
           </div>
-          <button type="button" onClick={() => setConfirm(true)} disabled={submitting} className={btn("primary", "sm")}>
+          <button type="button" onClick={openConfirm} disabled={locked || submitting} className={btn("primary", "sm")}>
             <Send className="h-4 w-4" /> Submit
           </button>
         </div>
@@ -272,6 +338,7 @@ export function ExamRunner(props: RunnerProps) {
               <button
                 key={s.id}
                 type="button"
+                disabled={locked}
                 onClick={() => go(first)}
                 className={cn(
                   "flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-semibold transition",
@@ -302,27 +369,28 @@ export function ExamRunner(props: RunnerProps) {
               </span>
             </div>
             <QuestionCard
-              key={current.q.id}
+              key={current.q.id + (flashDone.has(current.q.id) ? "-done" : "")}
               q={current.q}
               value={answers[current.q.id] ?? ""}
               onChoose={(o) => choose(current.q.id, o)}
+              onLock={setLocked}
               flashPlayed={flashPlayed.has(current.q.id)}
               onFlashPlayed={() => markFlashPlayed(current.q.id)}
               onFlashDone={() => markFlashDone(current.q.id)}
             />
             <div className="mt-5 flex items-center justify-between gap-3">
-              <button type="button" onClick={() => go(idx - 1)} disabled={idx === 0} className={btn("outline")}>
+              <button type="button" onClick={() => go(idx - 1)} disabled={locked || idx === 0} className={btn("outline")}>
                 <ChevronLeft className="h-4 w-4" /> Prev
               </button>
-              <button type="button" onClick={() => setPaletteOpen((o) => !o)} className={cn(btn("ghost"), "lg:hidden")}>
+              <button type="button" disabled={locked} onClick={() => setPaletteOpen((o) => !o)} className={cn(btn("ghost"), "lg:hidden")}>
                 <LayoutGrid className="h-4 w-4" /> All
               </button>
               {idx < items.length - 1 ? (
-                <button type="button" onClick={() => go(idx + 1)} className={btn("dark")}>
+                <button type="button" disabled={locked} onClick={() => go(idx + 1)} className={btn("dark")}>
                   {answers[current.q.id] ? "Next" : "Skip"} <ChevronRight className="h-4 w-4" />
                 </button>
               ) : (
-                <button type="button" onClick={() => setConfirm(true)} className={btn("primary")}>
+                <button type="button" onClick={openConfirm} disabled={locked} className={btn("primary")}>
                   <Flag className="h-4 w-4" /> Finish
                 </button>
               )}
@@ -358,6 +426,7 @@ export function ExamRunner(props: RunnerProps) {
                     <button
                       key={q.id}
                       type="button"
+                      disabled={locked}
                       onClick={() => go(gi)}
                       className={cn(
                         "h-8 rounded-lg text-xs font-bold tabular-nums transition",
@@ -373,7 +442,7 @@ export function ExamRunner(props: RunnerProps) {
               </div>
             </div>
           ))}
-          <button type="button" onClick={() => setConfirm(true)} className={cn(btn("primary"), "mt-2 w-full")}>
+          <button type="button" onClick={openConfirm} disabled={locked} className={cn(btn("primary"), "mt-2 w-full")}>
             <Send className="h-4 w-4" /> Submit paper
           </button>
         </aside>
@@ -394,7 +463,17 @@ export function ExamRunner(props: RunnerProps) {
 
       {/* Confirm submit */}
       {(confirm || submitting) && (
-        <div className="fixed inset-0 z-[70] grid place-items-center bg-ink/60 p-4 backdrop-blur-sm">
+        <dialog
+          ref={modal}
+          role="dialog"
+          aria-label="Submit your paper"
+          aria-modal="true"
+          onCancel={(e) => {
+            e.preventDefault();
+            if (!submitting) setConfirm(false);
+          }}
+          className="m-auto w-full max-w-sm rounded-3xl backdrop:bg-ink/60"
+        >
           <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
             {submitting ? (
               <>
@@ -419,7 +498,7 @@ export function ExamRunner(props: RunnerProps) {
               </>
             )}
           </div>
-        </div>
+        </dialog>
       )}
     </div>
   );
@@ -472,6 +551,7 @@ function QuestionCard({
   value,
   onChoose,
   flashPlayed,
+  onLock,
   onFlashPlayed,
   onFlashDone,
 }: {
@@ -479,11 +559,12 @@ function QuestionCard({
   value: string;
   onChoose: (o: number) => void;
   flashPlayed: boolean;
+  onLock: (value: boolean) => void;
   onFlashPlayed: () => void;
   onFlashDone: () => void;
 }) {
   if (q.kind === "flash") {
-    return <FlashCard q={q} value={value} onChoose={onChoose} played={flashPlayed} onPlayed={onFlashPlayed} onDone={onFlashDone} />;
+    return <FlashCard q={q} onLock={onLock} value={value} onChoose={onChoose} played={flashPlayed} onPlayed={onFlashPlayed} onDone={onFlashDone} />;
   }
   return (
     <div className="rounded-3xl bg-white p-5 shadow-[0_20px_60px_-30px_rgba(21,18,59,0.35)] ring-1 ring-ink/8 sm:p-8">
@@ -511,6 +592,7 @@ function FlashCard({
   value,
   onChoose,
   played,
+  onLock,
   onPlayed,
   onDone,
 }: {
@@ -518,6 +600,7 @@ function FlashCard({
   value: string;
   onChoose: (o: number) => void;
   played: boolean;
+  onLock: (value: boolean) => void;
   onPlayed: () => void;
   onDone: () => void;
 }) {
@@ -530,6 +613,25 @@ function FlashCard({
     onDoneRef.current = onDone;
   }, [onDone]);
 
+  const started = useRef(played);
+  useEffect(() => {
+    if (stage === "playing" && !started.current && !document.hidden) {
+      started.current = true;
+      onPlayed();
+    }
+  }, [stage, onPlayed]);
+  useEffect(() => {
+    if (stage !== "countdown" && stage !== "playing") return;
+    function interrupt() {
+      if (!document.hidden) return;
+      setStage(started.current ? "done" : "idle");
+      if (started.current) onDoneRef.current();
+      onLock(false);
+    }
+    document.addEventListener("visibilitychange", interrupt);
+    if (document.hidden) queueMicrotask(interrupt);
+    return () => document.removeEventListener("visibilitychange", interrupt);
+  }, [stage, onLock]);
   useEffect(() => {
     if (stage === "countdown") {
       const t = setTimeout(() => {
@@ -545,11 +647,12 @@ function FlashCard({
         if (step + 1 >= q.rows.length) {
           setStage("done");
           onDoneRef.current();
+          onLock(false);
         } else setStep((s) => s + 1);
       }, q.intervalMs);
       return () => clearTimeout(t);
     }
-  }, [stage, step, count, q.rows.length, q.intervalMs]);
+  }, [stage, step, count, q.rows.length, q.intervalMs, onLock]);
 
   return (
     <div className="overflow-hidden rounded-3xl bg-ink p-5 text-white shadow-2xl ring-1 ring-white/10 sm:p-8">
@@ -566,7 +669,7 @@ function FlashCard({
             <button
               type="button"
               onClick={() => {
-                onPlayed();
+                onLock(true);
                 setCount(3);
                 setStage("countdown");
               }}
@@ -592,7 +695,7 @@ function FlashCard({
         {stage === "done" && (
           <div className="text-center">
             <p className="font-display text-2xl font-bold">What&apos;s the total?</p>
-            <p className="mt-1 text-sm text-indigo-100/60">{q.rows.length} numbers were flashed</p>
+            <p className="mt-1 text-sm text-indigo-100/60">Flash used. An interruption after the first number ends playback.</p>
           </div>
         )}
       </div>

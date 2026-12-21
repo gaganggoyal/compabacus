@@ -1,13 +1,14 @@
-import type { Metadata } from "next";
+import { seo } from "@/lib/seo";
 import { ProsePage } from "@/components/prose-page";
 import { site } from "@/lib/config";
 
-export const metadata: Metadata = { title: "Refund policy", alternates: { canonical: "/refund-policy" } };
+export const metadata = seo("/refund-policy");
 
 export default function RefundPage() {
   return (
-    <ProsePage eyebrow="Policies" title="Refund policy" updated="19 November 2026">
-      <p>The registration fee (per student, or per school for a school registration) confirms an exam seat, so it is generally non-refundable.</p>
+    <ProsePage eyebrow="Policies" title="Refund policy" updated="21 December 2026">
+      <p>The registration fee (per student, or per school for a school registration) is generally non-refundable. Payment does not reserve a seat.</p>
+      <p>If the final slot sells out while you pay, contact us right away using the details below. We will review your payment and booking history for a possible refund.</p>
       <h2>When we refund</h2>
       <ul>
         <li>You paid twice for the same student (duplicate payment).</li>
@@ -16,7 +17,7 @@ export default function RefundPage() {
       </ul>
       <h2>When we don&apos;t refund</h2>
       <ul>
-        <li>The student did not take the exam in their slot or within the exam window.</li>
+        <li>The student missed their booked slot and did not take the exam within the exam window.</li>
         <li>The attempt was disqualified for unfair means.</li>
         <li>Problems with the participant&apos;s own device or internet.</li>
       </ul>

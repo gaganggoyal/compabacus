@@ -1,15 +1,15 @@
 # Kudos Cup Abacus Championship 2026
 
-An online abacus competition site for children from Nursery to Class 12 (ages 4–18). Registration costs ₹499 per child, with a launch offer of ₹10 until 25 December 2026; schools pay ₹9,999 (launch offer ₹999) for unlimited students. Payment is by UPI QR. Students book a one-hour exam slot between 1 and 31 December 2026, and winners are announced automatically at midnight IST on 1 January 2027.
+An online abacus competition site for children from Nursery to Class 12 (ages 4–18). Registration costs ₹499 per child, with a launch offer of ₹10 before 1 AM IST on 26 December 2026. Schools pay ₹9,999 (launch offer ₹999) for unlimited students. Payment is by UPI QR. Students book a one-hour exam slot between 1 and 31 December 2026, and winners are announced automatically at midnight IST on 1 January 2027.
 
 Kudos Cup is the brand for this and future championships, founded by Gagan (Founder) and Vansh (Co-founder). This championship runs at https://kudoscup.com.
 
 ## Features
 
 **Pricing, slots and schools**
-- Prices live in `pricing` in `src/lib/config.ts`: regular ₹499 / school ₹9,999, launch offer ₹10 / ₹999 until `offerEndsAt` (25 Dec 2026, 11:59 PM IST).
-  - The offer is real: afterwards, new sign-ups pay the regular price. Every registration and school stores the fee it signed up with (`fee_amount`), so the price shown at sign-up is the price they pay, even if they pay later.
-  - Pages show the strikethrough price and a countdown, and switch to the regular price by themselves within about 5 minutes of the deadline (cached with `cacheLife`, no redeploy needed).
+- `src/lib/pricing.ts` applies the one-hour grace period to the prices in `src/lib/config.ts`. New student and school fees switch from ₹10 and ₹999 to ₹499 and ₹9,999 at 1 AM IST on 26 December 2026.
+  - The server rejects stale quotes. Payment and receipts use the original stored `fee_amount`, even after the offer expires.
+  - The browser updates live price labels at the cutoff. Public HTML uses a cached snapshot with a five-minute revalidation interval.
 - Exam slots (`src/lib/slots.ts`): 156 one-hour slots across December (school-day evenings, more at weekends and on 25 Dec), 100 seats each (`slotRules`).
   - Seat counts are real bookings. "Filling fast" shows only when a slot is 70% booked; full slots can't be picked. Booking is atomic, so a slot never overfills.
   - Students book after paying. The exam can only be started during the booked hour; a student who misses it books another open slot.
@@ -21,7 +21,7 @@ Kudos Cup is the brand for this and future championships, founded by Gagan (Foun
 **For parents and students**
 - Landing page with a live countdown, the exam format, categories, awards, key dates and FAQ.
 - Registration in about 2 minutes. The parent picks the child's class (Nursery to Class 12) and sets a 6-digit PIN. The form checks that the child's age fits the class, so nobody can take an easier paper.
-- Payment with a ₹10 UPI QR or a "pay with UPI app" button. The parent then enters the 12-digit UTR from their app.
+- Payment with a UPI QR for the stored fee or a "pay with UPI app" button. The parent then enters the 12-digit UTR from their app.
 - A dashboard showing progress, payment status and exam status, plus an admit card and the result with a certificate download.
 - Unlimited free mock tests for every class, with instant scoring and an answer review showing the right option.
 - The timed exam:
@@ -45,7 +45,7 @@ Kudos Cup is the brand for this and future championships, founded by Gagan (Foun
 - Registrations with search and filters, CSV export, PIN reset and "mark paid" for cash payments.
 - Payments:
   - Verify or reject each one.
-  - Bulk verify: paste your bank statement and every matching UTR is approved.
+  - Preview up to 300 rows in the format `UTR,CREDIT,amount` or tab-separated equivalents. Use CR or CREDIT. The optional header is `UTR,Direction,Amount`. ₹ and INR are supported. Quote grouped amounts such as `"9,999.00"`. Download the two-row template from Bulk verify. Only unique pending references with the exact stored amount can be approved.
 - Exam attempts: flagged list, disqualify or restore, and allow a retake.
 - Results: compute and preview, publish now, hide, or automatic reveal. Results export as CSV.
 - Emails: a log of every email with its delivery status, a "send test email" button, and one click to email results to every family.
@@ -106,9 +106,11 @@ The live site runs on the VPS at 161.97.97.34, next to the other apps there.
 | Backups | daily at 03:30 to `/var/backups/kudoscup`, kept 14 days (`/etc/cron.d/kudoscup-backup`) |
 | HTTPS | the shared Caddy container. The block is in `deploy/Caddyfile.snippet`, appended to `/root/cricketverse_deploy/deployment/vps/Caddyfile` |
 
-**To deploy an update:** run `./scripts/deploy.sh` from this folder. It uploads the code, then on the server installs packages, builds, adds any new database tables or columns, restarts the service and checks it came up. It refuses to apply a database change that would lose data.
+**For this release**, use [the VPS handoff](DEPLOY_HANDOFF.md) for backup, migration and rollback. The alternative deploy helper is `./scripts/deploy.sh`. It uploads the code, then on the server installs packages, updates the database schema, builds, restarts the service and checks it came up. Use only one deployment path.
 
 **Future championships:** give each one its own subdomain (for example `maths.kudoscup.com`), deployment and database. Keep this one at kudoscup.com, because its certificate QR codes point there.
+
+See the [staging checklist](STAGING.md) for the attempt migration, phone tests and performance audit. Run `npm run typecheck`, `npm run lint` and `npm test` for automated checks. With a local production server running, `npm run test:public` verifies the sitemap, page metadata, JSON-LD and social images. Set `PORT` if the server uses a port other than 3000.
 
 ### SEO and the sitemap
 
@@ -139,11 +141,11 @@ Without a key, emails are recorded as "not sent" in `/admin/emails` and nothing 
 - [x] `NEXT_PUBLIC_SITE_URL=https://kudoscup.com`. It's used in certificate QR codes, so don't change it after results are out.
 - [x] **`EXAM_TEST_MODE=false`** on the server.
 - [ ] Review the policy pages (`/terms`, `/privacy`, `/refund-policy`, `/rules`). They're templates.
-- [ ] Do a full test run: register, pay ₹10, take a mock test, then check `/admin`.
+- [ ] Do a full test run: register, check the quoted fee in a test payment flow, take a mock test, then check `/admin`.
 
 ## Running the event
 
-- **Daily in Nov–Dec:** open `/admin/payments`, paste the day's UPI statement into Bulk verify, then handle any leftovers by hand.
+- **Daily in Nov–Dec:** open `/admin/payments`, preview the day's three-column credit export in Bulk verify, then handle any leftovers by hand.
 - **Throughout December:** check `/admin/attempts?filter=flagged` and disqualify only with good reason.
 - **By 31 Dec, 11:59 PM:** make sure every payment is verified. Only verified payments are ranked.
 - **1 Jan, 12:00 AM:** results compute and publish themselves. Nothing to do. Use `/admin/results` to preview them early or to hide them in an emergency.

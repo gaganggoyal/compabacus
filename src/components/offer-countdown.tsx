@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { pricing } from "@/lib/config";
 import { OFFER_END, offerLive, rupees } from "@/lib/pricing";
 import { cn } from "./ui";
@@ -20,15 +20,30 @@ export function useNow(intervalMs = 1000) {
   return now;
 }
 
-/** Whether the launch offer is still on, checked in the browser (assumes it is until the clock is known). */
-export function useOfferLive() {
-  const now = useNow(60_000);
-  return now === null ? true : offerLive(now);
+// Recheck immediately when a suspended tab resumes, without re-rendering every price each second.
+function watchOffer(update: () => void) {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  function schedule() {
+    const remaining = OFFER_END - Date.now();
+    if (remaining > 0) timeout = setTimeout(schedule, Math.min(remaining, 2147483647));
+    else update();
+  }
+  schedule();
+  document.addEventListener("visibilitychange", update);
+  return () => {
+    clearTimeout(timeout);
+    document.removeEventListener("visibilitychange", update);
+  };
+}
+
+const currentOffer = () => offerLive(Date.now());
+export function useOfferLive(initial = true) {
+  return useSyncExternalStore(watchOffer, currentOffer, () => initial);
 }
 
 /** "₹10" or "₹499", for buttons in client components. */
-export function useIndividualPrice() {
-  return rupees(useOfferLive() ? pricing.individual.offer : pricing.individual.regular);
+export function useIndividualPrice(initial?: boolean) {
+  return rupees(useOfferLive(initial) ? pricing.individual.offer : pricing.individual.regular);
 }
 
 /** "Offer ends in 36d 04h 12m 09s". Disappears once the offer is over. */

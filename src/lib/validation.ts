@@ -1,4 +1,4 @@
-import { MAX_AGE, MIN_AGE, ageOn } from "./config";
+import { MAX_AGE, MIN_AGE, ageOn, schedule } from "./config";
 import { GRADES, gradeById } from "./exam/papers";
 
 /** "+91 98765 43210", "098765 43210" → "9876543210". International numbers keep their "+". */
@@ -11,6 +11,7 @@ export function normalisePhone(raw: string) {
 
 /** Age and class rules shared by parent and school registrations. */
 export function eligibilityError(dob: string, gradeId: string): { field: "dob" | "grade"; message: string } | null {
+  if (parseDob(dob) !== dob) return { field: "dob", message: "Enter a real calendar date." };
   const age = ageOn(dob);
   if (Number.isNaN(age) || age < MIN_AGE || age > MAX_AGE) {
     return {
@@ -57,4 +58,10 @@ export function parseGrade(raw: string) {
   return n >= 1 && n <= 12 ? `C${n}` : null;
 }
 
+function dobBoundary(years: number, extraDays = 0) {
+  const [y, m, d] = schedule.ageReferenceDate.split("-").map(Number);
+  return new Date(Date.UTC(y - years, m - 1, d + extraDays)).toISOString().slice(0, 10);
+}
+export const DOB_MIN = dobBoundary(MAX_AGE + 1, 1);
+export const DOB_MAX = dobBoundary(MIN_AGE);
 export const GRADE_OPTIONS = GRADES.map((g) => ({ id: g.id, label: g.label }));

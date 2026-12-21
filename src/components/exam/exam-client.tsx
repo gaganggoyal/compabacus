@@ -3,7 +3,7 @@
 import { Play } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { saveProgressAction, startExamAction, submitExamAction } from "@/app/actions/exam";
+import { startExamAction, submitExamAction } from "@/app/actions/exam";
 import { btn, cn } from "@/components/ui";
 import type { Answers, ClientPaper } from "@/lib/exam/generator";
 import { ExamRunner } from "./exam-runner";
@@ -48,6 +48,8 @@ export function LiveExam(props: {
   subtitle: string;
   deadline: number;
   serverNow: number;
+  initialSeq: number;
+  initialPlayed: string[];
   initialAnswers: Answers;
   initialFocusLosses: number;
 }) {
@@ -59,16 +61,25 @@ export function LiveExam(props: {
       subtitle={props.subtitle}
       deadline={props.deadline}
       serverNow={props.serverNow}
+      initialSeq={props.initialSeq}
+      initialPlayed={props.initialPlayed}
       initialAnswers={props.initialAnswers}
       initialFocusLosses={props.initialFocusLosses}
       storageKey={props.attemptId}
       trackFocus
-      onSave={(answers, losses) => saveProgressAction(props.attemptId, answers, losses)}
-      onSubmit={async (answers, losses) => {
+      onSave={async (answers, losses, seq, played) => {
+        const res = await fetch("/api/progress", {
+          method:"POST", keepalive:true, headers:{"Content-Type":"application/json","X-Exam":"1"},
+          body:JSON.stringify([props.attemptId, answers, losses, seq, played]),
+        });
+        if (!res.ok) throw new Error("Save failed");
+        return res.json();
+      }}
+      onSubmit={async (answers, losses, seq) => {
         let lastError: unknown;
         for (let i = 0; i < 4; i++) {
           try {
-            const r = await submitExamAction(props.attemptId, answers, losses);
+            const r = await submitExamAction(props.attemptId, answers, losses, seq);
             if (r.error) throw new Error(r.error);
             router.refresh();
             return;
