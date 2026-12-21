@@ -45,7 +45,7 @@ Kudos Cup is the brand for this and future championships, founded by Gagan (Foun
 - Registrations with search and filters, CSV export, PIN reset and "mark paid" for cash payments.
 - Payments:
   - Verify or reject each one.
-  - Preview up to 300 rows in the format `UTR,CREDIT,amount` or tab-separated equivalents. Use CR or CREDIT, no header, no currency symbol or thousands separators. Only unique pending references with the exact stored amount can be approved.
+  - Preview up to 300 rows in the format `UTR,CREDIT,amount` or tab-separated equivalents. Use CR or CREDIT. The optional header is `UTR,Direction,Amount`. ₹ and INR are supported. Quote grouped amounts such as `"9,999.00"`. Download the two-row template from Bulk verify. Only unique pending references with the exact stored amount can be approved.
 - Exam attempts: flagged list, disqualify or restore, and allow a retake.
 - Results: compute and preview, publish now, hide, or automatic reveal. Results export as CSV.
 - Emails: a log of every email with its delivery status, a "send test email" button, and one click to email results to every family.
@@ -106,7 +106,7 @@ The live site runs on the VPS at 161.97.97.34, next to the other apps there.
 | Backups | daily at 03:30 to `/var/backups/kudoscup`, kept 14 days (`/etc/cron.d/kudoscup-backup`) |
 | HTTPS | the shared Caddy container. The block is in `deploy/Caddyfile.snippet`, appended to `/root/cricketverse_deploy/deployment/vps/Caddyfile` |
 
-**To deploy an update:** run `./scripts/deploy.sh` from this folder. It uploads the code, then on the server installs packages, updates the database schema, builds, restarts the service and checks it came up. It refuses to apply a database change that would lose data.
+**For this release**, use [the VPS handoff](DEPLOY_HANDOFF.md) for backup, migration and rollback. The alternative deploy helper is `./scripts/deploy.sh`. It uploads the code, then on the server installs packages, updates the database schema, builds, restarts the service and checks it came up. Use only one deployment path.
 
 **Future championships:** give each one its own subdomain (for example `maths.kudoscup.com`), deployment and database. Keep this one at kudoscup.com, because its certificate QR codes point there.
 

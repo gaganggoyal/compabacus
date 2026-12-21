@@ -6,7 +6,7 @@ Run each phone flow twice, once in Android Chrome and once in iPhone Safari. Rec
 
 - [ ] Use an isolated database and HTTPS staging origin. Set `NEXT_PUBLIC_SITE_URL` to that origin before building so transactional links and QR codes stay on staging. Search canonicals intentionally point to https://kudoscup.com. Use synthetic students, a test mailbox and a test UPI payee. Cancel before authorising any real debit. Simulate settlement with the bank rows below.
 - [ ] Back up the database. For an existing 1ee2c22 database, use the deploy script’s single `npx drizzle-kit push`. Do **not** run `scripts/attempt-progress.sql` as well. For a fresh test database run `npm run db:push`. Check `PRAGMA table_info(attempts)` for `answer_seq` and `flash_played`, defaulting to zero and an empty JSON array. Keep the font dependencies installed on the server.
-- [ ] Run `npm ci`, `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. Milestone 4 also supports `npm run build -- --webpack`. Start the production build with `npm start -- --hostname 127.0.0.1` and run `npm run test:public` in another terminal. Expect 27 URLs and 17 social images.
+- [ ] Run `npm ci`, `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. The build uses Webpack and verifies both certificate font traces. Start the production build with `npm start -- --hostname 127.0.0.1` and run `npm run test:public` in another terminal. Expect 27 URLs and 17 social images.
 - [ ] Prepare student and school accounts with unpaid, submitted and verified payments, an in-window slot, a missed slot, a final slot with one seat left, and a second slot with 100 bookings. For boundary tests use an isolated test clock on server and devices or run at the stated times. Rebuild or clear staging page caches between simulated dates. Changing the phone clock alone cannot exercise server deadlines.
 
 ## On each phone
@@ -28,7 +28,7 @@ Noor Test,20/05/2017,3
 
 ## Organiser checks with both devices
 
-- [ ] In `/admin/payments` prepare pending student UTR `500000000000` at ₹499 and school UTR `600000000000` at ₹9,999. Preview the two rows below. Both must appear under exceptions and remain pending. Repeat with a debit, a duplicate row, a reference already verified and an unknown reference. Then change the two amounts to `499.00` and `9999.00`. Preview must make no writes. Verify clean matches, repeat the import and confirm zero additional approvals. Use at most 300 headerless rows, comma or tab separated, with no currency symbols or digit grouping.
+- [ ] In `/admin/payments` prepare pending student UTR `500000000000` at ₹499 and school UTR `600000000000` at ₹9,999. Preview the two rows below. Both must appear under exceptions and remain pending. Repeat with a debit, a duplicate row, a reference already verified and an unknown reference. Then change the two amounts to `499.00` and `9999.00`. Preview must make no writes. Verify clean matches, repeat the import and confirm zero additional approvals. Repeat using the two-row CSV template, an optional `UTR,Direction,Amount` header and quoted amounts such as `"₹9,999.00"`. Check the original row numbers. Use at most 300 data rows, comma or tab separated.
 
 ```csv
 500000000000,CR,1
