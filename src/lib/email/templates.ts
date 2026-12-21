@@ -93,7 +93,7 @@ export function registeredEmail(r: Reg, upi: { vpa: string; ready: boolean }): E
     { p: "Keep this email. You log in with the registration number above and the 6-digit PIN you created. We never send your PIN by email." },
     {
       p: upi.ready
-        ? `Next step: pay ${fee} by UPI to ${upi.vpa}, then enter the 12-digit UPI reference number (UTR) on the payment page. After that, book a one-hour exam slot in December.`
+        ? `Next step: pay ${fee} by UPI after checking available seats on your dashboard, then enter the 12-digit UPI reference number (UTR) on the payment page. After that, book a one-hour exam slot in December.`
         : `Next step: pay ${fee} by UPI on the payment page, then enter the 12-digit UPI reference number (UTR). After that, book a one-hour exam slot in December.`,
     },
     { button: `Pay ${fee} and confirm`, href: abs("/dashboard/payment") },
@@ -154,7 +154,7 @@ export function schoolRegisteredEmail(s: SchoolMsg, upi: { vpa: string; ready: b
     },
     {
       p: upi.ready
-        ? `Next step: pay ${fee} by UPI to ${upi.vpa}, then enter the 12-digit UPI reference number (UTR) in your school dashboard.`
+        ? `Next step: pay ${fee} by UPI after checking available seats on your dashboard, then enter the 12-digit UPI reference number (UTR) in your school dashboard.`
         : `Next step: pay ${fee} by UPI from your school dashboard, then enter the 12-digit UPI reference number (UTR).`,
     },
     { p: "You can add students right away. Every student gets a registration number and PIN that you can print as login slips." },

@@ -19,13 +19,13 @@ import { JsonLd } from "@/components/json-ld";
 import { OfferCountdown } from "@/components/offer-countdown";
 import { OfferBadge, PriceTag } from "@/components/pricing";
 import { Card, SectionTitle, btn, cn } from "@/components/ui";
-import { pricing, site } from "@/lib/config";
-import { OFFER_END_LABEL, rupees } from "@/lib/pricing";
+import { site } from "@/lib/config";
+import { OFFER_END_LABEL } from "@/lib/pricing";
 import { pricingSnapshot } from "@/lib/pricing-cache";
 
 export const metadata: Metadata = {
-  title: `School registration: unlimited students for ${rupees(pricing.school.offer)}`,
-  description: `Register your whole school for the ${site.name}. One fee of ${rupees(pricing.school.offer)} (regular ${rupees(pricing.school.regular)}) covers any number of students, Nursery to Class 12. Bulk-add students, print login slips and book exam slots for a whole class.`,
+  title:"School registration for the Abacus Championship",
+  description:"Register your school for Kudos Cup. Add students from Nursery to Class 12, print login slips and book exam slots for the online abacus competition.",
   alternates: { canonical: "/schools" },
   openGraph: { url: "/schools", title: `Register your school · ${site.name}` },
 };

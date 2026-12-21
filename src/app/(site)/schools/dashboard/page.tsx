@@ -162,7 +162,7 @@ async function SchoolDashboard({ searchParams }: { searchParams: PageProps<"/sch
           </p>
           <div className="mt-5">
             {paid ? (
-              <BulkBookForm counts={counts} asOf={now} grades={grades} />
+              <div id="booking"><BulkBookForm counts={counts} asOf={now} grades={grades} /></div>
             ) : (
               <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">Submit the school payment first, then book slots.</p>
             )}

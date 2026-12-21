@@ -1,5 +1,22 @@
 import "server-only";
-import { PDFDocument, type PDFFont, type PDFPage, StandardFonts, rgb } from "pdf-lib";
+import "regenerator-runtime/runtime";
+import fontkit from "@pdf-lib/fontkit";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import {
+  PDFHexString,
+  beginText,
+  endText,
+  setFontAndSize,
+  setFillingColor,
+  setTextMatrix,
+  showText,
+  PDFDocument,
+  type PDFFont,
+  type PDFPage,
+  StandardFonts,
+  rgb,
+} from "pdf-lib";
 import QRCode from "qrcode";
 import { site, times } from "./config";
 import type { Award } from "./db/schema";
@@ -13,17 +30,57 @@ const GOLD_LIGHT = rgb(252 / 255, 211 / 255, 77 / 255);
 const CREAM = rgb(251 / 255, 248 / 255, 242 / 255);
 const MUTED = rgb(0.38, 0.37, 0.48);
 
-/** Standard PDF fonts only cover Latin-1; strip anything else so generation never fails. */
-function latin(s: string) {
-  return s
-    .replace(/[‘’]/g, "'")
-    .replace(/[“”]/g, '"')
-    .replace(/[^\x20-\x7E -ÿ–—·]/g, "")
-    .trim();
+const scripts = ["devanagari", "bengali", "gurmukhi", "gujarati", "oriya", "tamil", "telugu", "kannada", "malayalam"];
+function scriptOf(ch: string) {
+  const point = ch.codePointAt(0)!;
+  return scripts[Math.floor((point - 0x900) / 128)] ?? "latin";
+}
+
+async function drawPersonalText(pdf: PDFDocument, page: PDFPage, text: string, y: number, size: number, color: typeof INK) {
+  const runs: { script: string; text: string }[] = [];
+  for (const ch of text.normalize("NFC").replace(/\s+/gu, " ").trim()) {
+    const last = runs.at(-1);
+    const script = /[\u200c\u200d]/u.test(ch) && last ? last.script : scriptOf(ch);
+    if (last?.script === script) last.text += ch;
+    else runs.push({ script, text: ch });
+  }
+  const fonts = new Map<string, Awaited<ReturnType<typeof load>>>();
+  async function load(script: string) {
+    const family = script === "latin" ? "noto-sans" : "noto-sans-" + script;
+    const data = await readFile(join(process.cwd(), "node_modules/@fontsource", family, "files", family + "-" + script + "-400-normal.woff"));
+    const font = await pdf.embedFont(data, { subset: true });
+    return { font, face: fontkit.create(data), key: page.node.newFontDictionary(font.name, font.ref) };
+  }
+  const shaped = [];
+  let width = 0;
+  for (const run of runs) {
+    const f = fonts.get(run.script) ?? (await load(run.script));
+    fonts.set(run.script, f);
+    const { positions } = f.face.layout(run.text);
+    const codes = f.font.encodeText(run.text).asString();
+    const unit = f.face.unitsPerEm;
+    width += positions.reduce((total, p) => total + p.xAdvance, 0) / unit;
+    shaped.push({ ...f, codes, positions, unit });
+  }
+  size = Math.min(size, (page.getWidth() - 160) / width);
+  let x = (page.getWidth() - width * size) / 2;
+  page.pushOperators(beginText(), setFillingColor(color));
+  for (const { key, codes, positions, unit } of shaped) {
+    page.pushOperators(setFontAndSize(key, size));
+    // pdf-lib normally drops GPOS offsets. Position the subset glyphs individually for vowel signs and marks.
+    positions.forEach((p, i) => {
+      page.pushOperators(
+        setTextMatrix(1, 0, 0, 1, x + (p.xOffset * size) / unit, y + (p.yOffset * size) / unit),
+        showText(PDFHexString.of(codes.slice(4 * i, 4 * i + 4))),
+      );
+      x += (p.xAdvance * size) / unit;
+    });
+  }
+  page.pushOperators(endText());
 }
 
 function center(page: PDFPage, text: string, y: number, font: PDFFont, size: number, color = INK, spacing = 0) {
-  const t = latin(text);
+  const t = text;
   const w = font.widthOfTextAtSize(t, size) + spacing * Math.max(0, t.length - 1);
   const x = (page.getWidth() - w) / 2;
   if (!spacing) {
@@ -38,7 +95,7 @@ function center(page: PDFPage, text: string, y: number, font: PDFFont, size: num
 }
 
 function wrap(text: string, font: PDFFont, size: number, maxWidth: number) {
-  const words = latin(text).split(/\s+/);
+  const words = text.split(/\s+/);
   const lines: string[] = [];
   let line = "";
   for (const w of words) {
@@ -67,6 +124,7 @@ export type CertData = {
 
 export async function renderCertificate(c: CertData) {
   const pdf = await PDFDocument.create();
+  pdf.registerFontkit(fontkit);
   pdf.setTitle(`Certificate ${c.certNo}`);
   pdf.setAuthor(site.organiser);
   const page = pdf.addPage([842, 595]);
@@ -102,19 +160,14 @@ export async function renderCertificate(c: CertData) {
 
   center(page, "This certificate is proudly presented to", H - 202, italic, 15, MUTED);
 
-  const name = latin(c.studentName) || "Participant";
-  let nameSize = 40;
-  while (serifItalic.widthOfTextAtSize(name, nameSize) > W - 220 && nameSize > 22) nameSize -= 2;
-  center(page, name, H - 252, serifItalic, nameSize, INDIGO);
+  await drawPersonalText(pdf, page, c.studentName, H - 252, 36, INDIGO);
   page.drawLine({ start: { x: W / 2 - 190, y: H - 266 }, end: { x: W / 2 + 190, y: H - 266 }, thickness: 0.8, color: GOLD });
 
   const from = [c.school, `${c.city}, ${c.state}`].filter(Boolean).join(" · ");
-  center(page, from, H - 286, sans, 11, MUTED);
+  await drawPersonalText(pdf, page, from, H - 286, 11, MUTED);
 
   const achievement =
-    c.award === "participation"
-      ? `for participating in the ${site.name}`
-      : `for being awarded ${meta.label.toUpperCase()} in the ${site.name}`;
+    c.award === "participation" ? `for participating in the ${site.name}` : `for being awarded ${meta.label.toUpperCase()} in the ${site.name}`;
   const body = `${achievement}, ${gradeLabel(c.grade)} category, held online from 1 to 31 December 2026.`;
   wrap(body, sans, 13, 560).forEach((line, i) => center(page, line, H - 322 - i * 19, sans, 13, INK));
 
@@ -154,9 +207,9 @@ export async function renderCertificate(c: CertData) {
   ] as const) {
     if (!f) continue;
     page.drawLine({ start: { x: cx - 90, y: 96 }, end: { x: cx + 90, y: 96 }, thickness: 0.8, color: INK });
-    const nameText = latin(f.name);
+    const nameText = f.name;
     page.drawText(nameText, { x: cx - serifItalic.widthOfTextAtSize(nameText, 15) / 2, y: 104, size: 15, font: serifItalic, color: INK });
-    const roleText = latin(`${f.role}, ${site.organiser}`);
+    const roleText = `${f.role}, ${site.organiser}`;
     page.drawText(roleText, { x: cx - sans.widthOfTextAtSize(roleText, 9) / 2, y: 82, size: 9, font: sans, color: MUTED });
   }
 
@@ -167,7 +220,7 @@ export async function renderCertificate(c: CertData) {
   page.drawImage(qr, { x: W - 112, y: 128, width: 58, height: 58 });
   page.drawText("Scan to verify", { x: W - 111, y: 118, size: 7, font: sans, color: MUTED });
   page.drawText(`Certificate No. ${c.certNo}`, { x: 54, y: 46, size: 8, font: sans, color: MUTED });
-  const vtxt = latin(`Verify at ${site.url.replace(/^https?:\/\//, "")}/verify`);
+  const vtxt = `Verify at ${site.url.replace(/^https?:\/\//, "")}/verify`;
   page.drawText(vtxt, { x: W - 54 - sans.widthOfTextAtSize(vtxt, 8), y: 46, size: 8, font: sans, color: MUTED });
 
   return pdf.save();

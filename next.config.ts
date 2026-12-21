@@ -19,6 +19,7 @@ function lanAddresses() {
 }
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: { "/certificate/*": ["./node_modules/@fontsource/noto-sans*/files/*-400-normal.woff"] },
   cacheComponents: true,
   partialPrefetching: true,
   allowedDevOrigins: lanAddresses(),

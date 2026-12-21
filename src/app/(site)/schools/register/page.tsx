@@ -5,13 +5,14 @@ import { SchoolRegisterForm } from "@/components/forms/school-forms";
 import { OfferCountdown } from "@/components/offer-countdown";
 import { OfferBadge, PriceTag } from "@/components/pricing";
 import { Card, Eyebrow } from "@/components/ui";
-import { pricing, site } from "@/lib/config";
-import { rupees } from "@/lib/pricing";
+import { Suspense } from "react";
+import { requestNow } from "@/lib/now";
+import { seatsAvailable, seatsClosed } from "@/lib/slots-server";
 import { pricingSnapshot } from "@/lib/pricing-cache";
 
 export const metadata: Metadata = {
   title: "Register your school",
-  description: `Create a school account for the ${site.name}: ${rupees(pricing.school.offer)} launch price (regular ${rupees(pricing.school.regular)}) for unlimited students.`,
+  description: "Register for the Kudos Cup Abacus Championship 2026. Choose a December exam slot, practise online and earn a verified certificate for your class.",
   alternates: { canonical: "/schools/register" },
 };
 
@@ -31,7 +32,7 @@ export default async function SchoolRegisterPage() {
             .
           </p>
           <Card className="mt-8 p-6 sm:p-10">
-            <SchoolRegisterForm />
+            <Suspense fallback="Checking seats…"><RegistrationGate /></Suspense>
           </Card>
         </div>
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
@@ -67,4 +68,9 @@ export default async function SchoolRegisterPage() {
       </div>
     </div>
   );
+}
+
+async function RegistrationGate(){
+  await requestNow();
+  return await seatsAvailable() ? <SchoolRegisterForm /> : <p role="alert">{seatsClosed}</p>;
 }

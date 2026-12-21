@@ -5,13 +5,14 @@ import { RegisterForm } from "@/components/forms/register-form";
 import { OfferCountdown } from "@/components/offer-countdown";
 import { OfferBadge, PriceTag } from "@/components/pricing";
 import { Card, Eyebrow } from "@/components/ui";
-import { pricing, site } from "@/lib/config";
-import { rupees } from "@/lib/pricing";
+import { Suspense } from "react";
+import { requestNow } from "@/lib/now";
+import { seatsAvailable, seatsClosed } from "@/lib/slots-server";
 import { pricingSnapshot } from "@/lib/pricing-cache";
 
 export const metadata: Metadata = {
-  title: `Register for ${rupees(pricing.individual.offer)} (launch offer)`,
-  description: `Register your child for the ${site.name}: Nursery to Class 12, ages 4–18. Launch offer ${rupees(pricing.individual.offer)} instead of ${rupees(pricing.individual.regular)}, paid by UPI. Pick a one-hour exam slot in December.`,
+  title: "Student registration",
+  description: "Register for the Kudos Cup Abacus Championship 2026. Choose a December exam slot, practise online and earn a verified certificate for your class.",
   alternates: { canonical: "/register" },
 };
 
@@ -31,7 +32,7 @@ export default async function RegisterPage() {
             .
           </p>
           <Card className="mt-8 p-6 sm:p-10">
-            <RegisterForm />
+            <Suspense fallback="Checking seats…"><RegistrationGate /></Suspense>
           </Card>
         </div>
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
@@ -74,4 +75,9 @@ export default async function RegisterPage() {
       </div>
     </div>
   );
+}
+
+async function RegistrationGate(){
+  await requestNow();
+  return await seatsAvailable() ? <RegisterForm /> : <p role="alert">{seatsClosed}</p>;
 }

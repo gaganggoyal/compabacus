@@ -12,6 +12,7 @@ import { GRADES, STAGES, gradeById, totalQuestions } from "@/lib/exam/papers";
 export function RegisterForm() {
   const [state, action, pending] = useActionState<FormState, FormData>(registerAction, {});
   const price = useIndividualPrice();
+  const [name,setName]=useState("");
   const [dob, setDob] = useState("");
   const [grade, setGrade] = useState("");
   const [stateName, setStateName] = useState("");
@@ -33,6 +34,7 @@ export function RegisterForm() {
       className="space-y-10"
       noValidate
     >
+      <input type="hidden" name="quote" value={price.replace(/[^0-9]/g,"")} />
       {state.message && (
         <div className={cn("rounded-2xl px-4 py-3 text-sm font-medium", state.errors ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-800")} role="alert">
           {state.message}
@@ -43,8 +45,12 @@ export function RegisterForm() {
         <legend className="font-display text-xl font-bold">Student details</legend>
         <div className="mt-5 grid gap-5 sm:grid-cols-2">
           <Field label="Student's full name" error={e.studentName} hint="Printed exactly like this on the certificate" className="sm:col-span-2">
-            <input name="studentName" autoComplete="off" className={inputCls} aria-invalid={!!e.studentName} placeholder="e.g. Aarav Sharma" />
+            <input name="studentName" onChange={e=>setName(e.target.value)} autoComplete="off" className={inputCls} aria-invalid={!!e.studentName} placeholder="e.g. Aarav Sharma" />
           </Field>
+          <div className="rounded-xl border border-amber-300 bg-cream p-4 text-center sm:col-span-2">
+            <p className="text-xs font-semibold">Preview name on certificate</p>
+            <p aria-live="polite" className="break-words text-2xl font-bold text-indigo-600">{name.trim() || "Student’s name"}</p>
+          </div>
           <Field label="Date of birth" error={e.dob} hint={ageOk ? undefined : "Age is counted as on 1 Dec 2026"}>
             <input
               type="date"

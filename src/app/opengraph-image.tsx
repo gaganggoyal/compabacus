@@ -1,14 +1,11 @@
 import { ImageResponse } from "next/og";
-import { pricing, site } from "@/lib/config";
-import { rupees } from "@/lib/pricing";
-import { pricingSnapshot } from "@/lib/pricing-cache";
+import { site } from "@/lib/config";
 
 export const alt = `${site.name}: online abacus competition for Nursery to Class 12`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 export default async function OgImage() {
-  const price = await pricingSnapshot();
   const beads = ["#f59e0b", "#818cf8", "#f43f5e", "#34d399", "#38bdf8"];
   return new ImageResponse(
     (
@@ -38,10 +35,9 @@ export default async function OgImage() {
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 16, background: "#fbbf24", color: "#15123b", fontSize: 40, fontWeight: 800, padding: "14px 32px", borderRadius: 999 }}>
-            {price.offerLive && <span style={{ fontSize: 30, textDecoration: "line-through", opacity: 0.55 }}>{rupees(pricing.individual.regular)}</span>}
-            <span>{`Register for ${rupees(price.individual)}`}</span>
+            <span>Try a free mock test</span>
           </div>
-          <div style={{ fontSize: 30, color: "#c7d2fe" }}>{`Schools: unlimited students ${rupees(price.school)}`}</div>
+          <div style={{ fontSize:30,color:"#c7d2fe" }}>{site.domain}</div>
         </div>
       </div>
     ),

@@ -50,8 +50,7 @@ async function Payments() {
       <Card className="p-6">
         <p className="font-display text-lg font-bold">Bulk verify</p>
         <p className="mb-4 mt-1 text-sm text-ink/55">
-          Download your bank / UPI statement for the day, copy all the rows and paste them here. Every pending registration whose UTR appears in the text
-          is verified in one go.
+          Paste up to 300 bank rows without headings. Use UTR, direction (CREDIT or CR), amount in rupees. Separate columns with commas or tabs.
         </p>
         <BulkVerifyForm />
       </Card>

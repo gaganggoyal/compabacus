@@ -5,13 +5,14 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { currentSchool } from "@/lib/auth";
-import { INDIAN_STATES, examTestMode, site, times } from "@/lib/config";
+import { INDIAN_STATES, site } from "@/lib/config";
 import { encryptPin, hashSecret, newId, randomDigits, verifySecret } from "@/lib/crypto";
 import { db, schema } from "@/lib/db";
 import { notifySchool, notifySlotBooked } from "@/lib/email/notify";
 import { EMAIL_RE } from "@/lib/email/send";
 import { gradeById } from "@/lib/exam/papers";
 import { attemptFor } from "@/lib/exam/server";
+import { seatsAvailable, seatsClosed } from "@/lib/slots-server";
 import { chargeFor } from "@/lib/pricing";
 import {
   MAX_BULK_ROWS,
@@ -80,15 +81,17 @@ async function schoolOrLogin() {
 }
 
 export async function registerSchoolAction(_prev: SchoolFormState, formData: FormData): Promise<SchoolFormState> {
-  if (Date.now() > times.examEnd && !examTestMode()) return { message: "Registrations are closed for this edition." };
   const parsed = schoolSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { errors: issuesToErrors(parsed.error.issues), message: "Please fix the highlighted fields." };
   const d = parsed.data;
   const taken = await db.query.schools.findFirst({ where: eq(schema.schools.email, d.email), columns: { code: true } });
   if (taken) return { errors: { email: `This email already has a school account (${taken.code}). Log in instead.` } };
 
+  if (!(await seatsAvailable())) return { message: seatsClosed };
   const id = newId();
   const now = new Date();
+  if (Number(formData.get("quote")) !== chargeFor("school", now.getTime()))
+    return { message: "Pricing has changed. Review the current fee and submit again." };
   await db.insert(schema.schools).values({
     id,
     code: await uniqueSchoolCode(),
@@ -117,10 +120,13 @@ export async function schoolLoginAction(_prev: SchoolFormState, formData: FormDa
   if (!login || !password) return { message: "Enter your school email (or school code) and password." };
   const code = login.toUpperCase().replace(/\s+/g, "");
   const school = await db.query.schools.findFirst({
-    where: login.includes("@") ? eq(schema.schools.email, login.toLowerCase()) : eq(schema.schools.code, /^\d{5}$/.test(code) ? `${site.schoolPrefix}-${code}` : code),
+    where: login.includes("@")
+      ? eq(schema.schools.email, login.toLowerCase())
+      : eq(schema.schools.code, /^\d{5}$/.test(code) ? `${site.schoolPrefix}-${code}` : code),
   });
   if (!school) return { message: "School email/code or password is incorrect." };
-  if (school.lockedUntil && school.lockedUntil.getTime() > Date.now()) return { message: "Too many wrong attempts. Please wait 15 minutes and try again." };
+  if (school.lockedUntil && school.lockedUntil.getTime() > Date.now())
+    return { message: "Too many wrong attempts. Please wait 15 minutes and try again." };
   if (!(await verifySecret(password, school.passwordHash))) {
     const fails = school.failedLogins + 1;
     await db
@@ -144,6 +150,7 @@ export async function schoolLogoutAction() {
 export async function submitSchoolUtrAction(_prev: SchoolFormState, formData: FormData): Promise<SchoolFormState> {
   const school = await schoolOrLogin();
   if (school.paymentStatus === "verified") return { ok: true, message: "Your payment is already verified." };
+  if (!(await seatsAvailable())) return { message: seatsClosed };
   const utr = String(formData.get("utr") ?? "")
     .trim()
     .toUpperCase()
@@ -153,10 +160,11 @@ export async function submitSchoolUtrAction(_prev: SchoolFormState, formData: Fo
     (await db.query.schools.findFirst({ where: and(eq(schema.schools.utr, utr), ne(schema.schools.id, school.id)), columns: { id: true } })) ??
     (await db.query.registrations.findFirst({ where: eq(schema.registrations.utr, utr), columns: { id: true } }));
   if (used) return { errors: { utr: "This transaction ID is already linked to another registration." } };
-  await db
+  const result = await db
     .update(schema.schools)
     .set({ utr, paymentStatus: "submitted", paymentSubmittedAt: new Date(), paymentNote: null })
-    .where(eq(schema.schools.id, school.id));
+    .where(and(eq(schema.schools.id, school.id), ne(schema.schools.paymentStatus, "verified")));
+  if (!result.rowsAffected) return { message: "Payment status changed. Refresh to review." };
   await syncSchoolStudents(school.id, "submitted");
   refresh();
   return { ok: true, message: "Thanks! Your payment is submitted for verification. Your students can already book slots." };
@@ -164,7 +172,9 @@ export async function submitSchoolUtrAction(_prev: SchoolFormState, formData: Fo
 
 function studentFromForm(formData: FormData): { row?: NewStudent; errors?: Record<string, string> } {
   const errors: Record<string, string> = {};
-  const studentName = String(formData.get("studentName") ?? "").trim().replace(/\s+/g, " ");
+  const studentName = String(formData.get("studentName") ?? "")
+    .trim()
+    .replace(/\s+/g, " ");
   const dob = parseDob(String(formData.get("dob") ?? ""));
   const grade = String(formData.get("grade") ?? "");
   const gender = String(formData.get("gender") ?? "");
@@ -296,7 +306,12 @@ export async function schoolBookSlotAction(registrationId: string, slotId: strin
   if (!reg || !slot) return { error: "Student or slot not found." };
   const now = Date.now();
   if (!canBookSlot(reg, await attemptFor(reg.id), now)) {
-    return { error: reg.paymentStatus === "unpaid" || reg.paymentStatus === "rejected" ? "Submit the school payment first." : "This student's slot can't be changed any more." };
+    return {
+      error:
+        reg.paymentStatus === "unpaid" || reg.paymentStatus === "rejected"
+          ? "Submit the school payment first."
+          : "This student's slot can't be changed any more.",
+    };
   }
   const res = await bookSlot(reg.id, slot, now);
   if ("error" in res) return { error: res.error };
@@ -318,7 +333,8 @@ export async function schoolBulkBookAction(_prev: SchoolFormState, formData: For
   const slot = slotById(String(formData.get("slot") ?? ""));
   const grade = String(formData.get("grade") ?? "all");
   if (!slot) return { message: "Pick a slot." };
-  if (school.paymentStatus === "unpaid" || school.paymentStatus === "rejected") return { message: "Submit the school payment first, then book slots." };
+  if (school.paymentStatus === "unpaid" || school.paymentStatus === "rejected")
+    return { message: "Submit the school payment first, then book slots." };
   const students = await db.query.registrations.findMany({
     where: and(
       eq(schema.registrations.schoolId, school.id),

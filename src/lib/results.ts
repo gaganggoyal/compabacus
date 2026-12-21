@@ -69,14 +69,11 @@ export async function computeResults() {
       (a, b) =>
         (b.score ?? 0) - (a.score ?? 0) ||
         (a.timeTakenMs ?? 0) - (b.timeTakenMs ?? 0) ||
-        (a.submittedAt?.getTime() ?? 0) - (b.submittedAt?.getTime() ?? 0),
+        (a.submittedAt?.getTime() ?? Infinity) - (b.submittedAt?.getTime() ?? Infinity) ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
     );
-    let rank = 0;
-    let prev: (typeof list)[number] | null = null;
-    for (let i = 0; i < list.length; i++) {
-      const r = list[i];
-      if (!prev || prev.score !== r.score || prev.timeTakenMs !== r.timeTakenMs) rank = i + 1;
-      prev = r;
+    for (const [i, r] of list.entries()) {
+      const rank = i + 1;
       const award = awardFor(rank, r.score ?? 0, r.maxScore ?? 0);
       const certNo = r.certNo ?? `${site.certPrefix}-${randomCode(7)}`;
       updates.push({ id: r.id, rank, award, certNo });
@@ -86,12 +83,9 @@ export async function computeResults() {
 
   // One round-trip per 200 rows — matters on a remote database.
   for (let i = 0; i < updates.length; i += 200) {
-    const chunk = updates.slice(i, i + 200).map((u) =>
-      db
-        .update(schema.attempts)
-        .set({ rank: u.rank, award: u.award, certNo: u.certNo })
-        .where(eq(schema.attempts.id, u.id)),
-    );
+    const chunk = updates
+      .slice(i, i + 200)
+      .map((u) => db.update(schema.attempts).set({ rank: u.rank, award: u.award, certNo: u.certNo }).where(eq(schema.attempts.id, u.id)));
     if (chunk.length) await db.batch(chunk as [(typeof chunk)[number], ...typeof chunk]);
   }
 
@@ -179,4 +173,14 @@ export async function certificateByNo(certNo: string) {
   const r = rows[0];
   if (!r || !r.award || r.status === "disqualified") return null;
   return r;
+}
+
+/** Rebuild the complete standings so newly eligible entries also move the old podium. */
+export async function paymentResultsChanged(ids: string[]) {
+  if (!ids.length) return;
+  const mode = await getResultsMode();
+  if (mode === "hidden" || (mode === "auto" && Date.now() < times.resultsAt)) return;
+  await setSetting("results_computed_at", "0");
+  const result = await computeResults();
+  await setSetting(`admin:payment-rerank:${Date.now()}:${randomCode(6)}`, JSON.stringify({ ids, ...result }));
 }

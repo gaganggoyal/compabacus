@@ -10,7 +10,7 @@ import { notifyRegistrations, notifySchool, pendingResultEmails, sendResultEmail
 import { syncSchoolStudents } from "@/lib/schools";
 import { EMAIL_RE, deliver, emailSettings } from "@/lib/email/send";
 import { testEmail } from "@/lib/email/templates";
-import { computeResults, resultsLive } from "@/lib/results";
+import { computeResults, paymentResultsChanged, resultsLive } from "@/lib/results";
 import { clearAdminSession, setAdminSession } from "@/lib/session";
 import { type ResultsMode, setSetting } from "@/lib/settings";
 
@@ -39,7 +39,11 @@ export async function verifyPaymentAction(registrationId: string) {
     .set({ paymentStatus: "verified", paymentVerifiedAt: new Date(), paymentNote: null })
     .where(and(eq(schema.registrations.id, registrationId), ne(schema.registrations.paymentStatus, "verified")))
     .returning({ id: schema.registrations.id });
-  notifyRegistrations("payment_verified", changed.map((c) => c.id));
+  await paymentResultsChanged(changed.map((c) => c.id));
+  notifyRegistrations(
+    "payment_verified",
+    changed.map((c) => c.id),
+  );
   refresh();
 }
 
@@ -55,7 +59,11 @@ export async function rejectPaymentAction(registrationId: string, note: string) 
     })
     .where(and(eq(schema.registrations.id, registrationId), ne(schema.registrations.paymentStatus, "rejected")))
     .returning({ id: schema.registrations.id });
-  notifyRegistrations("payment_rejected", changed.map((c) => c.id));
+  await paymentResultsChanged(changed.map((c) => c.id));
+  notifyRegistrations(
+    "payment_rejected",
+    changed.map((c) => c.id),
+  );
   refresh();
 }
 
@@ -67,45 +75,82 @@ export async function markPaidManuallyAction(registrationId: string) {
     .set({ paymentStatus: "verified", paymentVerifiedAt: new Date(), paymentNote: "Marked paid by admin" })
     .where(and(eq(schema.registrations.id, registrationId), ne(schema.registrations.paymentStatus, "verified")))
     .returning({ id: schema.registrations.id });
-  notifyRegistrations("payment_verified", changed.map((c) => c.id));
+  await paymentResultsChanged(changed.map((c) => c.id));
+  notifyRegistrations(
+    "payment_verified",
+    changed.map((c) => c.id),
+  );
   refresh();
 }
 
-export type BulkState = { matched?: number; unmatched?: string[]; message?: string };
+export type BulkState = { rows?: Awaited<ReturnType<typeof reconcile>>; message?: string; raw?: string };
 
-/** Paste UTRs (or a whole bank statement) — every 10-22 char token that matches a pending UTR is verified (students and schools). */
-export async function bulkVerifyAction(_prev: BulkState, formData: FormData): Promise<BulkState> {
+async function reconcile(raw: string, commit: boolean) {
+  // A narrow export format avoids guessing which numeric column contains the credit.
+  const lines = raw
+    .trim()
+    .toUpperCase()
+    .split(/\r?\n/)
+    .map((l) => l.split(/[,\t]/).map((s) => s.trim()));
+  const refs = lines.map(([ref]) => ref);
+  return db.transaction(async (tx) => {
+    const owners = [];
+    for (const table of [schema.schools, schema.registrations]) {
+      const rows = await tx
+        .select({ id: table.id, utr: table.utr, fee: table.feeAmount, status: table.paymentStatus })
+        .from(table)
+        .where(inArray(table.utr, refs));
+      owners.push(...rows.map((r) => ({ ...r, school: table === schema.schools })));
+    }
+    const preview = [];
+    for (const fields of lines) {
+      const [ref, direction, amount] = fields;
+      const matches = owners.filter((o) => o.utr === ref);
+      const owner = matches[0];
+      const issue =
+        fields.length !== 3 || !/^[A-Z0-9]{10,22}$/.test(ref)
+          ? "Invalid row"
+          : refs.indexOf(ref) !== refs.lastIndexOf(ref) || matches.length > 1
+            ? "Duplicate reference"
+            : !owner || owner.status !== "submitted"
+              ? "No pending match"
+              : !["CREDIT", "CR"].includes(direction)
+                ? "Not a credit"
+                : !/^\d{1,8}(?:\.\d{1,2})?$/.test(amount) || !owner.fee || Number(amount) !== owner.fee
+                  ? "Amount mismatch"
+                  : "";
+      if (!issue && commit) {
+        const table = owner.school ? schema.schools : schema.registrations;
+        const update = { paymentStatus: "verified" as const, paymentVerifiedAt: new Date(), paymentNote: null };
+        const result = await tx
+          .update(table)
+          .set(update)
+          .where(and(eq(table.id, owner.id), eq(table.utr, ref), eq(table.paymentStatus, "submitted"), eq(table.feeAmount, owner.fee)));
+        if (!result.rowsAffected) throw Error("Pending payment changed. Preview again.");
+        if (owner.school) await tx.update(schema.registrations).set(update).where(eq(schema.registrations.schoolId, owner.id));
+      }
+      preview.push({ ref, amount, issue, expected: owner?.fee, id: owner?.id, school: owner?.school });
+    }
+    return preview;
+  });
+}
+
+export async function bulkVerifyAction(prev: BulkState, formData: FormData): Promise<BulkState> {
   await assertAdmin();
-  const raw = String(formData.get("utrs") ?? "").toUpperCase();
-  const tokens = Array.from(new Set(raw.match(/[A-Z0-9]{10,22}/g) ?? []));
-  if (!tokens.length) return { message: "No transaction IDs found in the pasted text." };
-  const pending = await db
-    .select({ id: schema.registrations.id, utr: schema.registrations.utr })
-    .from(schema.registrations)
-    .where(and(eq(schema.registrations.paymentStatus, "submitted"), inArray(schema.registrations.utr, tokens)));
-  if (pending.length) {
-    await db
-      .update(schema.registrations)
-      .set({ paymentStatus: "verified", paymentVerifiedAt: new Date(), paymentNote: null })
-      .where(
-        inArray(
-          schema.registrations.id,
-          pending.map((p) => p.id),
-        ),
-      );
-    notifyRegistrations("payment_verified", pending.map((p) => p.id));
-  }
-  const pendingSchools = await db
-    .select({ id: schema.schools.id, utr: schema.schools.utr })
-    .from(schema.schools)
-    .where(and(eq(schema.schools.paymentStatus, "submitted"), inArray(schema.schools.utr, tokens)));
-  for (const s of pendingSchools) await setSchoolPayment(s.id, "verified");
-  const matched = new Set([...pending, ...pendingSchools].map((p) => p.utr));
+  const raw = String(formData.get("utrs") ?? "");
+  if (!raw.trim() || raw.trim().split(/\n/).length > 300) return { message: "Paste 1 to 300 rows." };
+  const commit = formData.get("intent") === "commit" && prev.raw === raw;
+  const rows = await reconcile(raw, commit);
+  if (!commit) return { raw, rows };
+  const clean = rows.filter((r) => !r.issue);
+  await paymentResultsChanged(clean.map((r) => r.id));
+  notifyRegistrations(
+    "payment_verified",
+    clean.filter((r) => !r.school).map((r) => r.id),
+  );
+  for (const r of clean) if (r.school) notifySchool("school_payment_verified", r.id);
   refresh();
-  return {
-    matched: matched.size,
-    unmatched: tokens.filter((t) => !matched.has(t) && /^\d{12}$/.test(t)).slice(0, 50),
-  };
+  return { message: `${clean.length} verified. Exceptions left unchanged.`, rows: rows.filter((r) => r.issue) };
 }
 
 export async function resetPinAction(registrationId: string) {
@@ -137,6 +182,7 @@ async function setSchoolPayment(schoolId: string, status: "verified" | "rejected
     .returning({ id: schema.schools.id });
   if (!changed.length) return;
   await syncSchoolStudents(schoolId, status);
+  await paymentResultsChanged([schoolId]);
   notifySchool(status === "verified" ? "school_payment_verified" : "school_payment_rejected", schoolId);
 }
 

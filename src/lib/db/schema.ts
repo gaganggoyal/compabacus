@@ -97,6 +97,8 @@ export const attempts = sqliteTable(
     grade: text("grade").notNull(),
     seed: integer("seed").notNull(),
     paper: text("paper").notNull(),
+    answerSeq: integer("answer_seq").notNull().default(0),
+    flashPlayed: text("flash_played").notNull().default("[]"),
     answers: text("answers").notNull().default("{}"),
     status: text("status", { enum: ATTEMPT_STATUSES }).notNull().default("in_progress"),
     startedAt: integer("started_at", { mode: "timestamp_ms" }).notNull(),

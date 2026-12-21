@@ -35,7 +35,7 @@ import { StickyCta } from "@/components/sticky-cta";
 import { Badge, Card, SectionTitle, btn, cn } from "@/components/ui";
 import { pricing, prizes, schedule, site, slotRules, toppersReward } from "@/lib/config";
 import { DURATION_MINUTES, GRADES, STAGES, totalQuestions } from "@/lib/exam/papers";
-import { OFFER_END_LABEL, rupees } from "@/lib/pricing";
+import { OFFER_END, OFFER_END_LABEL, rupees } from "@/lib/pricing";
 import { pricingSnapshot } from "@/lib/pricing-cache";
 import { ALL_SLOTS } from "@/lib/slots";
 import { availabilitySnapshot } from "@/lib/slots-server";
@@ -65,7 +65,7 @@ const FAIR = [
 const FAQ = [
   {
     q: "How much does it cost?",
-    a: `Registration is ${rupees(pricing.individual.regular)} per child. As a launch offer it is just ${rupees(pricing.individual.offer)} for registrations made by ${OFFER_END_LABEL} 2026, and you keep that price even if you pay later. Schools pay ${rupees(pricing.school.offer)} instead of ${rupees(pricing.school.regular)} for any number of students.`,
+    a: "Registration costs one fee per child or one fee for the whole school. See current fees below. The price is fixed when you register.",
   },
   {
     q: "Who can participate?",
@@ -89,7 +89,7 @@ const FAQ = [
   },
   {
     q: "Can our school register its students?",
-    a: `Yes. A school account (${rupees(pricing.school.offer)} launch price) covers unlimited students. The school adds students from a class list, prints login slips and books slots, even one slot for a whole class.`,
+    a: `Yes. A school account covers unlimited students. The school adds students from a class list, prints login slips and books slots, even one slot for a whole class.`,
   },
   {
     q: "Is a physical abacus allowed?",
@@ -142,7 +142,7 @@ export default async function Home() {
         priceCurrency: "INR",
         availability: "https://schema.org/InStock",
         url: `${site.url}/register`,
-        ...(price.offerLive ? { validThrough: pricing.offerEndsAt } : {}),
+        ...(price.offerLive ? { validThrough: new Date(OFFER_END-1).toISOString() } : {}),
       },
       {
         "@type": "Offer",
@@ -151,7 +151,7 @@ export default async function Home() {
         priceCurrency: "INR",
         availability: "https://schema.org/InStock",
         url: `${site.url}/schools/register`,
-        ...(price.offerLive ? { validThrough: pricing.offerEndsAt } : {}),
+        ...(price.offerLive ? { validThrough: new Date(OFFER_END-1).toISOString() } : {}),
       },
     ],
   };
@@ -507,7 +507,7 @@ export default async function Home() {
           <ol className="relative space-y-8 border-l-2 border-dashed border-indigo-200 pl-8">
             {[
               { icon: Sparkles, d: "Open now", t: "Registrations, slot booking & free mock tests", x: `Register for ${fee} and start practising immediately.` },
-              ...(price.offerLive ? [{ icon: IndianRupee, d: `${OFFER_END_LABEL} 2026, 11:59 PM`, t: "Launch offer ends", x: `After this, registration costs ${rupees(pricing.individual.regular)} (schools ${rupees(pricing.school.regular)}).` }] : []),
+              ...(price.offerLive ? [{ icon: IndianRupee, d: `${OFFER_END_LABEL}`, t: "Launch offer ends", x: `After this, registration costs ${rupees(pricing.individual.regular)} (schools ${rupees(pricing.school.regular)}).` }] : []),
               { icon: CalendarDays, d: "1 Dec 2026", t: "First exam slots", x: "Take your one timed attempt in the slot you booked." },
               { icon: Hourglass, d: "31 Dec 2026", t: "Last exam slots", x: "Book early: popular evening and weekend slots fill first." },
               { icon: PartyPopper, d: "1 Jan 2027, 12:00 AM", t: "Winners announced", x: "Results, Hall of Fame and certificates go live. Toppers' gift vouchers are sent soon after." },

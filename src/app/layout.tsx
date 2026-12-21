@@ -1,23 +1,24 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Plus_Jakarta_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import { JsonLd } from "@/components/json-ld";
-import { pricing, site } from "@/lib/config";
-import { rupees } from "@/lib/pricing";
+import { site } from "@/lib/config";
 import "./globals.css";
 
-const display = Bricolage_Grotesque({
+const display = localFont({
+  src: "../../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2",
   variable: "--font-bricolage",
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
+  weight: "200 800",
+  display: "swap",
 });
 
-const sans = Plus_Jakarta_Sans({
+const sans = localFont({
+  src: "../../node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2",
   variable: "--font-jakarta",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  weight: "200 800",
+  display: "swap",
 });
 
-const description = `India's online abacus competition for Nursery to Class 12. Launch offer: register for ${rupees(pricing.individual.offer)} (regular ${rupees(pricing.individual.regular)}); schools ${rupees(pricing.school.offer)} for unlimited students. Class-wise papers, one-hour exam slots in December, verified e-certificates and surprise gift vouchers for toppers. Winners on 1 January 2027.`;
+const description = "Join India’s online abacus championship for Nursery to Class 12. Explore class papers, free mock tests, December exam slots and verified certificates.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
@@ -49,12 +50,12 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_IN",
     siteName: site.name,
-    title: `${site.name}: register for ${rupees(pricing.individual.offer)}`,
+    title: site.name,
     description: "Online abacus championship for Nursery to Class 12. Book a one-hour exam slot in December. Toppers win surprise gift vouchers; winners on New Year's Day.",
   },
   twitter: {
     card: "summary_large_image",
-    title: `${site.name}: register for ${rupees(pricing.individual.offer)}`,
+    title: site.name,
     description: "Online abacus championship for Nursery to Class 12. Exam slots across December. Toppers win surprise gift vouchers.",
   },
   robots: {

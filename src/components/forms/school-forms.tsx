@@ -47,6 +47,7 @@ export function SchoolRegisterForm() {
       <Notice state={state} />
       <fieldset>
         <legend className="font-display text-xl font-bold">School details</legend>
+        <input type="hidden" name="quote" value={live?pricing.school.offer:pricing.school.regular} />
         <div className="mt-5 grid gap-5 sm:grid-cols-2">
           <Field label="School name" error={e.name} hint="Printed on your students' certificates" className="sm:col-span-2">
             <input name="name" className={inputCls} aria-invalid={!!e.name} placeholder="e.g. Sunrise Public School" />

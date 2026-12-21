@@ -67,6 +67,8 @@ async function ExamGate() {
         subtitle={`${reg.regNo} · ${grade.label} paper`}
         deadline={attempt.deadlineAt.getTime()}
         serverNow={now}
+        initialSeq={attempt.answerSeq}
+        initialPlayed={JSON.parse(attempt.flashPlayed)}
         initialAnswers={parseAnswers(attempt)}
         initialFocusLosses={attempt.focusLosses}
       />
