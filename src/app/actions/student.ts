@@ -16,6 +16,7 @@ import { maskName } from "@/lib/format";
 import { requireStudent } from "@/lib/auth";
 import { seatsAvailable, seatsClosed } from "@/lib/slots-server";
 import { chargeFor } from "@/lib/pricing";
+import { checkInvite, claimInvite, releaseInvite } from "@/lib/invites";
 import { clearStudentSession, setStudentSession } from "@/lib/session";
 import { slotById } from "@/lib/slots";
 import { bookSlot } from "@/lib/slots-server";
@@ -98,7 +99,12 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
   if (!(await seatsAvailable())) return { message: seatsClosed };
   const id = newId();
   const now = new Date();
-  if (Number(formData.get("quote")) !== chargeFor("individual", now.getTime()))
+  // A free invite link replaces the fee. Checked here, claimed atomically just before the insert.
+  const inviteCode = formData.get("invite");
+  if (inviteCode) {
+    const check = await checkInvite(inviteCode, now.getTime());
+    if (!check.ok) return { message: check.reason };
+  } else if (Number(formData.get("quote")) !== chargeFor("individual", now.getTime()))
     return { message: "Pricing has changed. Review the current fee and submit again." };
   let regNo = "";
   for (let i = 0; i < 10; i++) {
@@ -111,25 +117,39 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
   }
   if (!regNo) return { message: "Could not create a registration number. Please try again." };
 
-  await db.insert(schema.registrations).values({
-    id,
-    regNo,
-    studentName: d.studentName,
-    dob: d.dob,
-    gender: d.gender || null,
-    grade: d.grade,
-    school: d.school || null,
-    parentName: d.parentName,
-    phone: d.phone,
-    email: d.email,
-    city: d.city,
-    state: d.state,
-    country: d.state === "Outside India" ? d.country?.trim() || "Other" : "India",
-    pinHash: await hashSecret(d.pin),
-    feeAmount: chargeFor("individual", now.getTime()),
-    consentAt: now,
-    createdAt: now,
-  });
+  let invite: { id: string; label: string } | undefined;
+  if (inviteCode) {
+    const claim = await claimInvite(inviteCode, now.getTime());
+    if (!claim.ok) return { message: claim.reason };
+    invite = claim.invite;
+  }
+
+  try {
+    await db.insert(schema.registrations).values({
+      id,
+      regNo,
+      studentName: d.studentName,
+      dob: d.dob,
+      gender: d.gender || null,
+      grade: d.grade,
+      school: d.school || null,
+      parentName: d.parentName,
+      phone: d.phone,
+      email: d.email,
+      city: d.city,
+      state: d.state,
+      country: d.state === "Outside India" ? d.country?.trim() || "Other" : "India",
+      pinHash: await hashSecret(d.pin),
+      feeAmount: invite ? 0 : chargeFor("individual", now.getTime()),
+      // Free invite: nothing to pay, so the registration starts verified and can book a slot straight away.
+      ...(invite && { inviteId: invite.id, paymentStatus: "verified" as const, paymentVerifiedAt: now, paymentNote: `Free invite: ${invite.label}` }),
+      consentAt: now,
+      createdAt: now,
+    });
+  } catch (err) {
+    if (invite) await releaseInvite(invite.id);
+    throw err;
+  }
 
   notifyRegistrations("registered", [id]);
   await setStudentSession(id);

@@ -75,9 +75,11 @@ ${esc(site.shortName)} &middot; founded by ${esc(foundersLine())} &middot; ${esc
 const EXAM_WINDOW = `${fmtDate(times.examStart, { day: "numeric", month: "long", year: undefined })} to ${fmtDate(times.examEnd, { day: "numeric", month: "long", year: "numeric" })}`;
 const RESULTS_AT = `${fmtDate(times.resultsAt, { day: "numeric", month: "long", year: "numeric" })}, 12:00 AM IST`;
 
-type Reg = Pick<Registration, "id" | "regNo" | "studentName" | "parentName" | "grade" | "email" | "paymentNote" | "feeAmount" | "slotStart" | "schoolId">;
+type Reg = Pick<Registration, "id" | "regNo" | "studentName" | "parentName" | "grade" | "email" | "paymentNote" | "feeAmount" | "slotStart" | "schoolId"> &
+  Partial<Pick<Registration, "inviteId">>;
 
 export function registeredEmail(r: Reg, upi: { vpa: string; ready: boolean }): EmailMessage {
+  if (r.inviteId) return freeRegisteredEmail(r);
   const fee = rupees(r.feeAmount);
   return render(r.email!, `${r.studentName} is registered · ${r.regNo}`, `Registration number ${r.regNo}. Next step: pay ${fee} to confirm.`, [
     { h: `Welcome to ${site.shortName}!` },
@@ -97,6 +99,29 @@ export function registeredEmail(r: Reg, upi: { vpa: string; ready: boolean }): E
         : `Next step: pay ${fee} by UPI on the payment page, then enter the 12-digit UPI reference number (UTR). Book your December slot immediately. Payment does not hold a seat.`,
     },
     { button: `Pay ${fee} and confirm`, href: abs("/dashboard/payment") },
+    { link: "Practise with free mock tests", href: abs(`/practice?class=${r.grade}`) },
+  ]);
+}
+
+/** Registered through a free invite link: nothing to pay, the next step is booking a slot. */
+function freeRegisteredEmail(r: Reg): EmailMessage {
+  const g = gradeById(r.grade);
+  return render(r.email!, `${r.studentName} is registered · ${r.regNo}`, `Registration number ${r.regNo}. Free registration. Next step: book your exam slot.`, [
+    { h: `Welcome to ${site.shortName}!` },
+    { p: `Hi ${firstName(r.parentName)}, thank you for registering ${r.studentName} for the ${site.name}. Your registration is free, so there is nothing to pay.` },
+    {
+      facts: [
+        ["Registration number", r.regNo],
+        ["Student", r.studentName],
+        ["Class", gradeLabel(r.grade)],
+        ...(g ? ([["Paper", `${totalQuestions(g.paper)} multiple-choice questions · ${g.paper.durationSec / 60} minutes`]] as [string, string][]) : []),
+        ["Exam window", `${EXAM_WINDOW}, online from home`],
+        ["Results", RESULTS_AT],
+      ],
+    },
+    { p: "Keep this email. You log in with the registration number above and the 6-digit PIN you created. We never send your PIN by email." },
+    { p: "Next step: book a one-hour exam slot in December. Seats in each slot are limited, so book now." },
+    { button: "Book your exam slot", href: abs("/dashboard/slot") },
     { link: "Practise with free mock tests", href: abs(`/practice?class=${r.grade}`) },
   ]);
 }

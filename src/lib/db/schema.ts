@@ -44,6 +44,8 @@ export const registrations = sqliteTable(
     schoolId: text("school_id"),
     /** School-registered students only: the PIN, encrypted, so the school can print login slips. */
     pinEnc: text("pin_enc"),
+    /** Set when the student registered through a free invite link (fee 0, payment verified at sign-up). */
+    inviteId: text("invite_id"),
     /** Start of the booked one-hour exam slot. */
     slotStart: integer("slot_start", { mode: "timestamp_ms" }),
     slotBookedAt: integer("slot_booked_at", { mode: "timestamp_ms" }),
@@ -120,6 +122,22 @@ export const attempts = sqliteTable(
   (t) => [index("attempt_status_idx").on(t.status), index("attempt_grade_idx").on(t.grade)],
 );
 
+/**
+ * Free registration links made in the organiser panel: /register?invite=CODE. Each use creates one registration
+ * with fee 0 and payment verified. `used` only goes up through an atomic claim, so a link never exceeds max_uses.
+ */
+export const invites = sqliteTable("invites", {
+  id: text("id").primaryKey(),
+  code: text("code").notNull().unique(),
+  /** Who the link is for, e.g. "Sunrise Academy WhatsApp group". Shown to the parent on the registration page. */
+  label: text("label").notNull(),
+  maxUses: integer("max_uses").notNull(),
+  used: integer("used").notNull().default(0),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }),
+  disabled: integer("disabled", { mode: "boolean" }).notNull().default(false),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+});
+
 export const settings = sqliteTable("settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
@@ -164,3 +182,4 @@ export const emailLog = sqliteTable(
 export type Registration = typeof registrations.$inferSelect;
 export type Attempt = typeof attempts.$inferSelect;
 export type School = typeof schools.$inferSelect;
+export type Invite = typeof invites.$inferSelect;

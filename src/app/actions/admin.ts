@@ -12,6 +12,7 @@ import { syncSchoolStudents } from "@/lib/schools";
 import { EMAIL_RE, deliver, emailSettings } from "@/lib/email/send";
 import { testEmail } from "@/lib/email/templates";
 import { computeResults, paymentResultsChanged, resultsLive } from "@/lib/results";
+import { inviteLink } from "@/lib/invites";
 import { clearAdminSession, setAdminSession } from "@/lib/session";
 import { type ResultsMode, setSetting } from "@/lib/settings";
 
@@ -273,4 +274,37 @@ export async function sendResultEmailsAction(): Promise<EmailActionState> {
   if (!queue.length) return { ok: true, message: "Every ranked student with an email has already been sent their result." };
   sendResultEmails(queue);
   return { ok: true, message: `Sending ${queue.length} result emails in the background. Refresh this page in a minute to see progress.` };
+}
+
+export type InviteFormState = { ok?: boolean; message?: string; link?: string };
+
+/** Creates a free registration link. Expiry is the end of the chosen day in IST. */
+export async function createInviteAction(_prev: InviteFormState, formData: FormData): Promise<InviteFormState> {
+  await assertAdmin();
+  const label = String(formData.get("label") ?? "").trim();
+  const maxUses = Number(formData.get("maxUses"));
+  const expires = String(formData.get("expires") ?? "").trim();
+  if (label.length < 2 || label.length > 80) return { message: "Give the link a name of 2 to 80 characters, e.g. the school or group it is for." };
+  if (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 1000) return { message: "Uses must be a whole number from 1 to 1000." };
+  let expiresAt: Date | null = null;
+  if (expires) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(expires)) return { message: "Choose a valid expiry date." };
+    expiresAt = new Date(Date.parse(`${expires}T23:59:59.999+05:30`));
+    if (Number.isNaN(expiresAt.getTime()) || expiresAt.getTime() <= Date.now()) return { message: "The expiry date must be today or later." };
+  }
+  for (let i = 0; i < 5; i++) {
+    const code = randomCode(10);
+    const taken = await db.query.invites.findFirst({ where: eq(schema.invites.code, code), columns: { id: true } });
+    if (taken) continue;
+    await db.insert(schema.invites).values({ id: crypto.randomUUID(), code, label, maxUses, expiresAt, createdAt: new Date() });
+    refresh();
+    return { ok: true, message: `Link created for ${label}.`, link: inviteLink(code) };
+  }
+  return { message: "Could not create a unique code. Please try again." };
+}
+
+export async function setInviteDisabledAction(id: string, disabled: boolean) {
+  await assertAdmin();
+  await db.update(schema.invites).set({ disabled }).where(eq(schema.invites.id, id));
+  refresh();
 }

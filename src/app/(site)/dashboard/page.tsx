@@ -200,6 +200,19 @@ function PaymentCard({ reg, schoolName }: { reg: Registration; schoolName?: stri
       </Card>
     );
   }
+  if (reg.inviteId && s === "verified") {
+    return (
+      <Card className="p-6 sm:p-8">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="font-display text-xl font-bold">Registration · free</p>
+            <p className="mt-1 text-sm text-ink/60">You registered with a free invite link. Nothing to pay. Check your exam slot below.</p>
+          </div>
+          <Badge tone="emerald">Free</Badge>
+        </div>
+      </Card>
+    );
+  }
   return (
     <Card className="p-6 sm:p-8">
       <div className="flex items-start justify-between gap-4">

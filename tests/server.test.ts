@@ -24,6 +24,15 @@ stub("@/lib/auth", {
   assertAdmin: async () => {},
   currentStudent: async () => ({ id: "0" }),
 });
+const noop = async () => {};
+stub("@/lib/session", {
+  setStudentSession: noop,
+  clearStudentSession: noop,
+  setSchoolSession: noop,
+  clearSchoolSession: noop,
+  setAdminSession: noop,
+  clearAdminSession: noop,
+});
 stub("@/lib/email/notify", { notifyRegistrations: () => {}, notifySchool: () => {}, notifyExamSubmitted: () => notices++ });
 const load = require;
 const { db, schema } = load("@/lib/db") as typeof import("@/lib/db");
@@ -32,6 +41,11 @@ const { saveProgressAction } = load("@/app/actions/exam") as typeof import("@/ap
 const { finalizeExpiredAttempts } = load("@/lib/exam/server") as typeof import("@/lib/exam/server");
 const { bookSlot } = load("@/lib/slots-server") as typeof import("@/lib/slots-server");
 const { renderCertificate } = load("@/lib/certificate") as typeof import("@/lib/certificate");
+function fdOf(values: Record<string, string>) {
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(values)) fd.set(k, v);
+  return fd;
+}
 const now = new Date();
 const common = { phone: "9000000000", city: "Ludhiana", state: "Punjab", createdAt: now, consentAt: now };
 const paper = generatePaper("C3", GRADES[5].paper, 2);
@@ -256,4 +270,66 @@ test("a preview exception cannot turn into a new approval at commit time", async
   await db.update(schema.registrations).set({ utr: "700000000014" }).where(eq(schema.registrations.id, "14"));
   fd.set("intent", "commit");
   assert.match((await bulkVerifyAction(preview, fd)).message!, /^0 verified/);
+});
+
+test("free invite links: concurrent sign-ups never exceed the uses; off or expired links charge nothing and save nothing", async () => {
+  const { createInviteAction, setInviteDisabledAction } = load("@/app/actions/admin") as typeof import("@/app/actions/admin");
+  const { registerAction } = load("@/app/actions/student") as typeof import("@/app/actions/student");
+  const created = await createInviteAction({}, fdOf({ label: "Sunrise Academy", maxUses: "2" }));
+  assert.ok(created.ok, created.message);
+  const code = new URL(created.link!).searchParams.get("invite")!;
+  const invite = (await db.query.invites.findFirst({ where: eq(schema.invites.code, code) }))!;
+
+  const signUp = async (i: number, extra: Record<string, string>) => {
+    const fd = fdOf({
+      studentName: `Invite Kid ${i}`,
+      dob: "2018-06-01",
+      grade: "C3",
+      parentName: "Parent",
+      phone: `91000000${String(i).padStart(2, "0")}`,
+      email: `kid${i}@example.org`,
+      city: "Ludhiana",
+      state: "Punjab",
+      pin: "123456",
+      pinConfirm: "123456",
+      consent: "on",
+      ...extra,
+    });
+    try {
+      return await registerAction({}, fd);
+    } catch (e) {
+      if (String((e as { digest?: string }).digest).startsWith("NEXT_REDIRECT")) return { ok: true };
+      throw e;
+    }
+  };
+
+  // Three parents open a two-use link at the same moment.
+  const results = await Promise.all([1, 2, 3].map((i) => signUp(i, { invite: code.toLowerCase() })));
+  assert.equal(results.filter((r) => r.ok).length, 2);
+  assert.match(results.find((r) => !r.ok)!.message!, /fully used/);
+  const free = await db.query.registrations.findMany({ where: eq(schema.registrations.inviteId, invite.id) });
+  assert.equal(free.length, 2);
+  for (const r of free) {
+    assert.equal(r.feeAmount, 0);
+    assert.equal(r.paymentStatus, "verified");
+    assert.ok(r.paymentVerifiedAt);
+    assert.equal(r.paymentNote, "Free invite: Sunrise Academy");
+  }
+  assert.equal((await db.query.invites.findFirst({ where: eq(schema.invites.id, invite.id) }))?.used, 2);
+
+  // A switched-off link and an expired link save nothing. A made-up code too.
+  const second = await createInviteAction({}, fdOf({ label: "Group", maxUses: "5" }));
+  const code2 = new URL(second.link!).searchParams.get("invite")!;
+  const id2 = (await db.query.invites.findFirst({ where: eq(schema.invites.code, code2) }))!.id;
+  await setInviteDisabledAction(id2, true);
+  assert.match((await signUp(4, { invite: code2 })).message!, /switched off/);
+  await setInviteDisabledAction(id2, false);
+  await db.update(schema.invites).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(schema.invites.id, id2));
+  assert.match((await signUp(5, { invite: code2 })).message!, /expired/);
+  assert.match((await signUp(6, { invite: "NOTAREALCODE" })).message!, /not valid/);
+  assert.equal((await db.query.invites.findFirst({ where: eq(schema.invites.id, id2) }))?.used, 0);
+  for (const i of [4, 5, 6]) assert.equal(await db.query.registrations.findFirst({ where: eq(schema.registrations.studentName, `Invite Kid ${i}`) }), undefined);
+
+  // Without an invite the normal fee check still applies.
+  assert.match((await signUp(7, { quote: "0" })).message!, /Pricing has changed/);
 });

@@ -10,7 +10,7 @@ import { Field, btn, cn, inputCls } from "@/components/ui";
 import { site, INDIAN_STATES, MAX_AGE, MIN_AGE, ageOn } from "@/lib/config";
 import { GRADES, STAGES, gradeById, totalQuestions } from "@/lib/exam/papers";
 
-export function RegisterForm({ initialGrade = "", initialOffer }: { initialGrade?: string; initialOffer: boolean }) {
+export function RegisterForm({ initialGrade = "", initialOffer, invite }: { initialGrade?: string; initialOffer: boolean; invite?: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(registerAction, {});
   const price = useIndividualPrice(initialOffer);
   const [name, setName] = useState("");
@@ -41,6 +41,7 @@ export function RegisterForm({ initialGrade = "", initialOffer }: { initialGrade
       noValidate
     >
       <input type="hidden" name="quote" value={price.replace(/[^0-9]/g, "")} />
+      {invite && <input type="hidden" name="invite" value={invite} />}
       {state.message && (
         <div
           className={cn("rounded-2xl px-4 py-3 text-sm font-medium", state.errors ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-800")}
@@ -317,7 +318,7 @@ export function RegisterForm({ initialGrade = "", initialOffer }: { initialGrade
 
       <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
         <button type="submit" disabled={pending} className={btn("primary", "lg")}>
-          {pending ? "Creating registration…" : `Continue to payment · ${price}`}
+          {pending ? "Creating registration…" : invite ? "Register free" : `Continue to payment · ${price}`}
         </button>
         <p className="flex items-center gap-1.5 text-sm text-ink/50">
           <ShieldCheck className="h-4 w-4 text-emerald-600" />{" "}

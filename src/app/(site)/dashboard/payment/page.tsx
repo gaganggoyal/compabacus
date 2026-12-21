@@ -66,11 +66,13 @@ async function Payment({ searchParams }: { searchParams: PageProps<"/dashboard/p
         <h1 className="mt-2 font-display text-4xl font-extrabold tracking-tight">
           {submitted
             ? "Reference received"
-            : reg.paymentStatus === "verified"
-              ? "Payment receipt"
-              : available
-                ? `Pay ${rupees(amount)} by UPI`
-                : "Booking closed"}
+            : reg.inviteId
+              ? "Free registration"
+              : reg.paymentStatus === "verified"
+                ? "Payment receipt"
+                : available
+                  ? `Pay ${rupees(amount)} by UPI`
+                  : "Booking closed"}
         </h1>
       </div>
 
@@ -83,8 +85,8 @@ async function Payment({ searchParams }: { searchParams: PageProps<"/dashboard/p
       {reg.paymentStatus === "verified" ? (
         <Card className="mt-8 max-w-xl p-8 text-center">
           <BadgeCheck className="mx-auto h-12 w-12 text-emerald-600" />
-          <p className="mt-4 font-display text-2xl font-bold">Payment verified</p>
-          <p className="mt-2 font-bold">{rupees(amount)} · {reg.regNo}</p>
+          <p className="mt-4 font-display text-2xl font-bold">{reg.inviteId ? "Nothing to pay" : "Payment verified"}</p>
+          <p className="mt-2 font-bold">{reg.inviteId ? "Free invite" : rupees(amount)} · {reg.regNo}</p>
         </Card>
       ) : submitted && !available ? null : !available ? (
         <p role="alert">{seatsClosed}</p>
