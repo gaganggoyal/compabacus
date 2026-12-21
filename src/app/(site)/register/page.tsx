@@ -1,5 +1,5 @@
 import { BadgeCheck, CalendarClock, Gift, QrCode, School, Trophy } from "lucide-react";
-import type { Metadata } from "next";
+import { seo } from "@/lib/seo";
 import Link from "next/link";
 import { RegisterForm } from "@/components/forms/register-form";
 import { OfferCountdown } from "@/components/offer-countdown";
@@ -10,14 +10,10 @@ import { requestNow } from "@/lib/now";
 import { resolveGrade } from "@/lib/practice";
 import { nextAvailable, slotLabel } from "@/lib/slots";
 import { bookedCounts, seatsClosed } from "@/lib/slots-server";
+import { offerLive } from "@/lib/pricing";
 import { pricingSnapshot } from "@/lib/pricing-cache";
 
-export const metadata: Metadata = {
-  title: "Student registration",
-  description:
-    "Register for the Kudos Cup Abacus Championship 2026. Choose a December exam slot, practise online and earn a verified certificate for your class.",
-  alternates: { canonical: "/register" },
-};
+export const metadata = seo("/register");
 
 export default async function RegisterPage({ searchParams }: PageProps<"/register">) {
   const price = await pricingSnapshot();
@@ -35,7 +31,7 @@ export default async function RegisterPage({ searchParams }: PageProps<"/registe
             .
           </p>
           <Card className="mt-8 p-6 sm:p-10">
-            <Suspense fallback="Checking seats…">
+            <Suspense fallback={<div className="min-h-screen" role="status">Checking seats…</div>}>
               <RegistrationGate searchParams={searchParams} />
             </Suspense>
           </Card>
@@ -89,7 +85,7 @@ async function RegistrationGate({ searchParams }: Pick<PageProps<"/register">, "
   return slot ? (
     <>
       <p className="mb-6 rounded-xl bg-indigo-50 p-4 text-sm font-bold">Next available slot · {slotLabel(slot)}. Seats are confirmed when booked.</p>
-      <RegisterForm key={grade?.id} initialGrade={grade?.id} />
+      <RegisterForm initialOffer={offerLive(now)} key={grade?.id} initialGrade={grade?.id} />
     </>
   ) : (
     <p role="alert">{seatsClosed}</p>

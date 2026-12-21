@@ -10,6 +10,7 @@
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "typecheck": "tsc --noEmit",
+    "test:public": "node scripts/check-public-pages.mjs",
     "test": "node --require tsx/cjs --test tests/*.test.ts tests/*.test.tsx"
   },
   "dependencies": {

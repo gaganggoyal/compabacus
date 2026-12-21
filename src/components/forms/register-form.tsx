@@ -10,9 +10,9 @@ import { Field, btn, cn, inputCls } from "@/components/ui";
 import { site, INDIAN_STATES, MAX_AGE, MIN_AGE, ageOn } from "@/lib/config";
 import { GRADES, STAGES, gradeById, totalQuestions } from "@/lib/exam/papers";
 
-export function RegisterForm({initialGrade=""}:{initialGrade?:string}) {
+export function RegisterForm({ initialGrade = "", initialOffer }: { initialGrade?: string; initialOffer: boolean }) {
   const [state, action, pending] = useActionState<FormState, FormData>(registerAction, {});
-  const price = useIndividualPrice();
+  const price = useIndividualPrice(initialOffer);
   const [name, setName] = useState("");
   const [dob, setDob] = useState("");
   const [grade, setGrade] = useState(initialGrade);

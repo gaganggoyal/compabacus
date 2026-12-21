@@ -20,9 +20,22 @@ function lanAddresses() {
 
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: { "/certificate/*": ["./node_modules/@fontsource/noto-sans*/files/*-400-normal.woff"] },
+  async headers() {
+    return ["/certificate/:path*", "/admin/:path*", "/api/:path*", "/schools/dashboard/:path*", "/dashboard/:path*", "/exam/:path*"].map(
+      (source) => ({
+        source,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      }),
+    );
+  },
   cacheComponents: true,
   partialPrefetching: true,
   allowedDevOrigins: lanAddresses(),
+  // Apply the same Tailwind loader when building with next build --webpack.
+  webpack(config) {
+    config.module.rules.push({ test: /globals\.css$/, enforce: "pre", use: ["@tailwindcss/turbopack"] });
+    return config;
+  },
   turbopack: {
     rules: {
       "*.css": {

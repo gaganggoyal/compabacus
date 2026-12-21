@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { btn, cn } from "./ui";
 
-type Sum = { id: string; label: string; slug: string; rows: number[]; options: number[]; answer: number };
+type Sum = { id: string; label: string; slug: string; path: string; rows: number[]; options: number[]; answer: number };
 export function Challenge({ sums }: { sums: Sum[] }) {
   const [id, setId] = useState("C3");
   const [answer, choose] = useState<number>();
@@ -61,7 +61,7 @@ export function Challenge({ sums }: { sums: Sum[] }) {
             ? "Correct! Ready for a timed paper?"
             : "Try again. Add each row in order."}
       </p>
-      <Link href={"/practice" + query} className={cn(btn("primary"), "w-full")}>
+      <Link href={sum.path} className={cn(btn("primary"), "w-full")}>
         Free {sum.label} mock test
       </Link>
       <Link href={"/register" + query} className="mt-4 block text-center text-sm font-bold underline">

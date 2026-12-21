@@ -71,7 +71,7 @@ async function AdmitCard() {
             </dl>
             <div className="text-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={qr} alt="QR code to the login page" className="mx-auto h-32 w-32" />
+              <img width={128} height={128} src={qr} alt="QR code to the login page" className="mx-auto h-32 w-32" />
               <p className="mt-1 text-[10px] text-ink/50">Scan to log in</p>
             </div>
           </div>

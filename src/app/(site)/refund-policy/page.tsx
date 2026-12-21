@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
+import { seo } from "@/lib/seo";
 import { ProsePage } from "@/components/prose-page";
 import { site } from "@/lib/config";
 
-export const metadata: Metadata = { title: "Refund policy", alternates: { canonical: "/refund-policy" } };
+export const metadata = seo("/refund-policy");
 
 export default function RefundPage() {
   return (

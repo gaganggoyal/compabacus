@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
+import { seo } from "@/lib/seo";
 import { ProsePage } from "@/components/prose-page";
 import { site } from "@/lib/config";
 
-export const metadata: Metadata = { title: "Privacy policy", alternates: { canonical: "/privacy" } };
+export const metadata = seo("/privacy");
 
 export default function PrivacyPage() {
   return (

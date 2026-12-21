@@ -1,5 +1,5 @@
 import { Crown, Gift, Medal, Trophy, Users } from "lucide-react";
-import type { Metadata } from "next";
+import { seo } from "@/lib/seo";
 import Link from "next/link";
 import { requestNow } from "@/lib/now";
 import { Suspense } from "react";
@@ -10,11 +10,7 @@ import { GRADES, STAGES } from "@/lib/exam/papers";
 import { fmtDateTime, fmtDuration, publicName } from "@/lib/format";
 import { type RankedRow, rankedResults, resultsLive } from "@/lib/results";
 
-export const metadata: Metadata = {
-  title: "Results & Hall of Fame",
-  description: "Champions and runners-up of every class, Nursery to Class 12, in the Kudos Cup Abacus Championship 2026. Results go live on 1 January 2027.",
-  alternates: { canonical: "/results" },
-};
+export const metadata = seo("/results");
 
 export default function ResultsPage({ searchParams }: PageProps<"/results">) {
   return (

@@ -42,8 +42,8 @@ export function useOfferLive(initial = true) {
 }
 
 /** "₹10" or "₹499", for buttons in client components. */
-export function useIndividualPrice() {
-  return rupees(useOfferLive() ? pricing.individual.offer : pricing.individual.regular);
+export function useIndividualPrice(initial?: boolean) {
+  return rupees(useOfferLive(initial) ? pricing.individual.offer : pricing.individual.regular);
 }
 
 /** "Offer ends in 36d 04h 12m 09s". Disappears once the offer is over. */

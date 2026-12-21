@@ -42,9 +42,9 @@ function Notice({ state }: { state: SchoolFormState }) {
   );
 }
 
-export function SchoolRegisterForm() {
+export function SchoolRegisterForm({initialOffer}: {initialOffer: boolean}) {
   const [state, action, pending] = useActionState<SchoolFormState, FormData>(registerSchoolAction, {});
-  const live = useOfferLive();
+  const live = useOfferLive(initialOffer);
   const e = state.errors ?? {};
   return (
     <form action={action} onSubmit={keepValues(action)} className="space-y-8" noValidate>

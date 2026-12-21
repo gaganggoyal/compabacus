@@ -40,7 +40,7 @@ import { calendarLink, slotAt, slotDay, slotHours, slotLabel, slotTime } from "@
 import {Readiness} from "@/components/readiness";
 import { type ExamGate, examGate, freshAttempt } from "@/lib/student-view";
 
-export const metadata: Metadata = { title: "My dashboard" };
+export const metadata: Metadata = { title: "My dashboard", robots: { index: false } };
 
 export default function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   return (

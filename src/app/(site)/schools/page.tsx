@@ -12,7 +12,7 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
-import type { Metadata } from "next";
+import { seo, ORIGIN, faqSchema } from "@/lib/seo";
 import Link from "next/link";
 import { WhatsAppIcon, whatsappLink } from "@/components/brand";
 import { JsonLd } from "@/components/json-ld";
@@ -23,12 +23,7 @@ import { site } from "@/lib/config";
 import { OFFER_END_LABEL } from "@/lib/pricing";
 import { pricingSnapshot } from "@/lib/pricing-cache";
 
-export const metadata: Metadata = {
-  title:"School registration for the Abacus Championship",
-  description:"Register your school for Kudos Cup. Add students from Nursery to Class 12, print login slips and book exam slots for the online abacus competition.",
-  alternates: { canonical: "/schools" },
-  openGraph: { url: "/schools", title: `Register your school · ${site.name}` },
-};
+export const metadata = seo("/schools");
 
 const STEPS = [
   { icon: School, t: "Create a school account", d: "Two minutes: school name, contact person and a password." },
@@ -64,13 +59,14 @@ export default async function SchoolsPage() {
   const price = await pricingSnapshot();
   return (
     <>
+      <JsonLd data={faqSchema(FAQ)} />
       <JsonLd
         data={{
           "@context": "https://schema.org",
           "@type": "BreadcrumbList",
           itemListElement: [
-            { "@type": "ListItem", position: 1, name: site.shortName, item: site.url },
-            { "@type": "ListItem", position: 2, name: "Schools", item: `${site.url}/schools` },
+            { "@type": "ListItem", position: 1, name: site.shortName, item: ORIGIN },
+            { "@type": "ListItem", position: 2, name: "Schools", item: `${ORIGIN}/schools` },
           ],
         }}
       />

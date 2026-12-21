@@ -1,10 +1,10 @@
-import type { Metadata } from "next";
+import { seo } from "@/lib/seo";
 import Link from "next/link";
 import { ProsePage } from "@/components/prose-page";
 import { pricing, site } from "@/lib/config";
 import { OFFER_END_LABEL, rupees } from "@/lib/pricing";
 
-export const metadata: Metadata = { title: "Terms & conditions", alternates: { canonical: "/terms" } };
+export const metadata = seo("/terms");
 
 export default function TermsPage() {
   return (

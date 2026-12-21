@@ -13,7 +13,7 @@ import { site, upiDetails } from "@/lib/config";
 import { seatsAvailable, seatsClosed } from "@/lib/slots-server";
 import { rupees } from "@/lib/pricing";
 
-export const metadata: Metadata = { title: "School payment", robots: { index: false } };
+export const metadata: Metadata = { title: "School payment", robots: { index: false, follow: false } };
 
 export default function SchoolPaymentPage({ searchParams }: PageProps<"/schools/dashboard/payment">) {
   return (
@@ -92,6 +92,7 @@ async function Payment({ searchParams }: { searchParams: PageProps<"/schools/das
         <Card className="mt-8 max-w-xl p-8 text-center">
           <BadgeCheck className="mx-auto h-12 w-12 text-emerald-600" />
           <p className="mt-4 font-display text-2xl font-bold">Payment verified</p>
+          <p className="mt-2 font-bold">{rupees(amount)} · {school.code}</p>
           <p className="mt-2 text-ink/60">Thank you! Every student of {school.name} is covered.</p>
           <Link href="/schools/dashboard" className={cn(btn("primary"), "mt-6")}>
             Go to dashboard

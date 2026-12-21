@@ -65,7 +65,7 @@ export function SlotPicker({
     }
     document.addEventListener("visibilitychange", refresh);
     const poll = setInterval(refresh, 60000);
-    const first = setTimeout(tick, 0);
+    const first = setTimeout(() => { tick(); if (Date.now() - asOf > 60000) void refresh(); }, 0);
     const t = setInterval(tick, 1000);
     return () => {
       document.removeEventListener("visibilitychange", refresh);
@@ -73,7 +73,7 @@ export function SlotPicker({
       clearTimeout(first);
       clearInterval(t);
     };
-  }, []);
+  }, [asOf]);
 
   const days = useMemo(
     () =>

@@ -12,7 +12,7 @@ import { site, upiDetails } from "@/lib/config";
 import { seatsAvailable, seatsClosed } from "@/lib/slots-server";
 import { rupees } from "@/lib/pricing";
 
-export const metadata: Metadata = { title: "Payment", robots: { index: false } };
+export const metadata: Metadata = { title: "Payment", robots: { index: false, follow: false } };
 
 export default function PaymentPage({ searchParams }: PageProps<"/dashboard/payment">) {
   return (
@@ -91,6 +91,7 @@ async function Payment({ searchParams }: { searchParams: PageProps<"/dashboard/p
         <Card className="mt-8 max-w-xl p-8 text-center">
           <BadgeCheck className="mx-auto h-12 w-12 text-emerald-600" />
           <p className="mt-4 font-display text-2xl font-bold">Payment verified</p>
+          <p className="mt-2 font-bold">{rupees(amount)} · {reg.regNo}</p>
           <p className="mt-2 text-ink/60">Thank you! {reg.studentName} is confirmed for the championship.</p>
           <Link href={reg.slotStart ? "/dashboard" : "/dashboard/slot"} className={cn(btn("primary"), "mt-6")}>
             {reg.slotStart ? "Go to dashboard" : "Book your exam slot"}

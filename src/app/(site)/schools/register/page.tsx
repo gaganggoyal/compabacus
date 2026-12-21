@@ -1,5 +1,5 @@
 import { BadgeCheck, CalendarClock, Printer, Users } from "lucide-react";
-import type { Metadata } from "next";
+import { seo } from "@/lib/seo";
 import Link from "next/link";
 import { SchoolRegisterForm } from "@/components/forms/school-forms";
 import { OfferCountdown } from "@/components/offer-countdown";
@@ -8,13 +8,10 @@ import { Card, Eyebrow } from "@/components/ui";
 import { Suspense } from "react";
 import { requestNow } from "@/lib/now";
 import { seatsAvailable, seatsClosed } from "@/lib/slots-server";
+import { offerLive } from "@/lib/pricing";
 import { pricingSnapshot } from "@/lib/pricing-cache";
 
-export const metadata: Metadata = {
-  title: "Register your school",
-  description: "Register for the Kudos Cup Abacus Championship 2026. Choose a December exam slot, practise online and earn a verified certificate for your class.",
-  alternates: { canonical: "/schools/register" },
-};
+export const metadata = seo("/schools/register");
 
 export default async function SchoolRegisterPage() {
   const price = await pricingSnapshot();
@@ -32,7 +29,15 @@ export default async function SchoolRegisterPage() {
             .
           </p>
           <Card className="mt-8 p-6 sm:p-10">
-            <Suspense fallback="Checking seats…"><RegistrationGate /></Suspense>
+            <Suspense
+              fallback={
+                <div className="min-h-screen" role="status">
+                  Checking seats…
+                </div>
+              }
+            >
+              <RegistrationGate />
+            </Suspense>
           </Card>
         </div>
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
@@ -70,7 +75,7 @@ export default async function SchoolRegisterPage() {
   );
 }
 
-async function RegistrationGate(){
-  await requestNow();
-  return await seatsAvailable() ? <SchoolRegisterForm /> : <p role="alert">{seatsClosed}</p>;
+async function RegistrationGate() {
+  const now = await requestNow();
+  return (await seatsAvailable()) ? <SchoolRegisterForm initialOffer={offerLive(now)} /> : <p role="alert">{seatsClosed}</p>;
 }

@@ -22,7 +22,7 @@ import {
   Trophy,
   Zap,
 } from "lucide-react";
-import type { Metadata } from "next";
+import { seo, ORIGIN, faqSchema, organizationLd, websiteLd } from "@/lib/seo";
 import Link from "next/link";
 import { WhatsAppIcon, whatsappLink } from "@/components/brand";
 import { Countdown } from "@/components/countdown";
@@ -32,17 +32,17 @@ import { OfferBadge, PriceTag } from "@/components/pricing";
 import { SlotPicker } from "@/components/slots/slot-picker";
 import { SampleViewer } from "@/components/sample-viewer";
 import { Challenge } from "@/components/challenge";
-import { classSlug } from "@/lib/practice";
+import { classSlug, classPath } from "@/lib/practice";
 import { generatePaper } from "@/lib/exam/generator";
 import { Badge, Card, SectionTitle, btn, cn } from "@/components/ui";
 import { pricing, prizes, schedule, site, slotRules, toppersReward } from "@/lib/config";
 import { DURATION_MINUTES, GRADES, STAGES, totalQuestions } from "@/lib/exam/papers";
 import { OFFER_END, OFFER_END_LABEL, rupees } from "@/lib/pricing";
 import { pricingSnapshot } from "@/lib/pricing-cache";
-import { ALL_SLOTS } from "@/lib/slots";
+import { ALL_SLOTS, nextAvailable } from "@/lib/slots";
 import { availabilitySnapshot } from "@/lib/slots-server";
 
-export const metadata: Metadata = { alternates: { canonical: "/" } };
+export const metadata = seo("/");
 
 const STEPS = [
   {
@@ -87,7 +87,7 @@ const FAIR = [
 const FAQ = [
   {
     q: "How much does it cost?",
-    a: "Registration costs one fee per child or one fee for the whole school. See current fees below. The price is fixed when you register.",
+    a: "Registration costs one fee per child or one fee for the whole school. See the pricing section. The price is fixed when you register.",
   },
   {
     q: "Who can participate?",
@@ -107,7 +107,7 @@ const FAQ = [
   },
   {
     q: "Is the exam multiple choice?",
-    a: "Yes. Every question, including the Flash Round, shows four options — tap the right one. There is no negative marking, and ties are broken by the shorter time taken.",
+    a: "Yes. Every question, including the Flash Round, shows four options — tap the right one. There is no negative marking, and ties are broken by shorter time, then earlier submission.",
   },
   {
     q: "Can our school register its students?",
@@ -131,7 +131,7 @@ const FAQ = [
   },
   {
     q: "What if the internet disconnects during the exam?",
-    a: "Your answers autosave. Log in again from the same or another device and continue — the timer keeps running from when you started, so reconnect quickly.",
+    a: "Reconnect on the same browser before time runs out to sync local answers. Other devices can only recover answers already received by the server.",
   },
   {
     q: "When and where are results announced?",
@@ -141,7 +141,7 @@ const FAQ = [
 
 export default async function Home() {
   const [price, avail] = await Promise.all([pricingSnapshot(), availabilitySnapshot()]);
-  const fee = rupees(price.individual);
+  const available = !!nextAvailable(avail.counts, avail.asOf);
   const eventLd = {
     "@context": "https://schema.org",
     "@type": "EducationEvent",
@@ -151,19 +151,20 @@ export default async function Home() {
     endDate: schedule.examEnd,
     eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
     eventStatus: "https://schema.org/EventScheduled",
-    location: { "@type": "VirtualLocation", url: site.url },
-    image: [`${site.url}/opengraph-image`],
+    location: { "@type": "VirtualLocation", url: ORIGIN },
+    image: [`${ORIGIN}/opengraph-image`],
     inLanguage: "en-IN",
     educationalLevel: "Nursery to Class 12",
-    organizer: { "@type": "Organization", name: site.organiser, url: site.url },
+    organizer: { "@id": organizationLd["@id"] },
     offers: [
       {
         "@type": "Offer",
         name: price.offerLive ? "Student registration (launch offer)" : "Student registration",
         price: price.individual,
         priceCurrency: "INR",
-        availability: "https://schema.org/InStock",
-        url: `${site.url}/register`,
+        eligibleRegion: "IN",
+        availability: available ? "https://schema.org/InStock" : "https://schema.org/SoldOut",
+        url: `${ORIGIN}/register`,
         ...(price.offerLive ? { validThrough: new Date(OFFER_END - 1).toISOString() } : {}),
       },
       {
@@ -171,21 +172,16 @@ export default async function Home() {
         name: price.offerLive ? "School registration, unlimited students (launch offer)" : "School registration, unlimited students",
         price: price.school,
         priceCurrency: "INR",
-        availability: "https://schema.org/InStock",
-        url: `${site.url}/schools/register`,
+        eligibleRegion: "IN",
+        availability: available ? "https://schema.org/InStock" : "https://schema.org/SoldOut",
+        url: `${ORIGIN}/schools/register`,
         ...(price.offerLive ? { validThrough: new Date(OFFER_END - 1).toISOString() } : {}),
       },
     ],
   };
-  const faqLd = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
-  };
-
   return (
     <>
-      <JsonLd data={[eventLd, faqLd]} />
+      <JsonLd data={{ "@context": "https://schema.org", "@graph": [organizationLd, websiteLd, eventLd, faqSchema(FAQ)] }} />
 
       {/* HERO */}
       <section className="relative overflow-hidden bg-ink text-white">
@@ -225,7 +221,7 @@ export default async function Home() {
 
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
               <Link href="/register" className={btn("gold", "lg")}>
-                Register now · {fee}
+                Register now
               </Link>
               <Link href="/schools" className={btn("light", "lg")}>
                 <School className="h-4 w-4" /> Register a school
@@ -237,7 +233,7 @@ export default async function Home() {
               sums={GRADES.map((g) => {
                 const q = generatePaper(g.id, g.paper, 2026).sections[0].questions[0];
                 if (q.kind !== "addsub") throw Error("Expected an opening sum");
-                return { id: g.id, slug: classSlug(g), label: g.label, rows: q.rows, options: q.options, answer: q.answer };
+                return { id: g.id, slug: classSlug(g), path: classPath(g), label: g.label, rows: q.rows, options: q.options, answer: q.answer };
               })}
             />
           </div>
@@ -245,7 +241,7 @@ export default async function Home() {
         <div className="relative border-t border-white/10 bg-white/[0.03]">
           <div className="container-x grid grid-cols-2 divide-white/10 py-6 sm:grid-cols-4 sm:divide-x">
             {[
-              { k: fee, v: price.offerLive ? `launch fee · regular ${rupees(pricing.individual.regular)}` : "registration fee" },
+              { k: "Free", v: "unlimited mock tests" },
               { k: `${ALL_SLOTS.length} slots`, v: "across December" },
               { k: "15 classes", v: "Nursery to Class 12" },
               { k: "100%", v: "children get certificates" },
@@ -290,12 +286,8 @@ export default async function Home() {
           <SectionTitle
             center
             eyebrow="Pricing"
-            title={price.offerLive ? <>Launch offer: register for just {fee}</> : "Simple, one-time pricing"}
-            sub={
-              price.offerLive
-                ? `Prices go up after ${OFFER_END_LABEL}. Your price is locked in the moment you register, even if you pay later.`
-                : "One payment covers the exam, mock tests and a verified certificate."
-            }
+            title="Simple, one-time pricing"
+            sub="Your fee is fixed when you register, even if you pay later."
           />
           {price.offerLive && (
             <div className="mt-6 flex justify-center">
@@ -372,8 +364,8 @@ export default async function Home() {
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <SectionTitle
             eyebrow="Exam slots"
-            title="Pick your hour. Any day in December."
-            sub={`${ALL_SLOTS.length} one-hour slots: weekday evenings, with more choice at weekends. ${slotRules.capacity} seats per slot, and the counts are live bookings. Tap a date to see its times.`}
+            title="Find a December exam slot"
+            sub={`${ALL_SLOTS.length} one-hour slots: weekday evenings, with more choice at weekends. ${slotRules.capacity} seats per slot, and the counts refresh as you browse. Tap a date to see its times.`}
           />
           <Link href="/schedule" className={cn(btn("outline"), "self-start lg:self-auto")}>
             Full schedule <ArrowRight className="h-4 w-4" />
@@ -394,7 +386,7 @@ export default async function Home() {
             <SectionTitle
               eyebrow="Exam format"
               title="A paper for every class, Nursery to Class 12"
-              sub="Every paper has abacus sums and a Flash Round; from Class 3 up, multiplication and division join in. Every question is multiple choice — four options, one correct — so even the youngest children can answer with a tap."
+              sub="Every paper has abacus sums and a Flash Round. Multiplication starts in Class 3 and division in Class 5. Every question is multiple choice — four options, one correct — so even the youngest children can answer with a tap."
             />
             <Link href="/rules" className={cn(btn("outline"), "self-start lg:self-auto")}>
               Full rules & syllabus <ArrowRight className="h-4 w-4" />
@@ -466,7 +458,7 @@ export default async function Home() {
                 {GRADES.filter((g) => g.stage === st.id).map((g) => (
                   <Link
                     key={g.id}
-                    href={`/practice?class=${g.id}`}
+                    href={classPath(g)} prefetch={false}
                     className="rounded-full bg-ink/5 px-2.5 py-1 text-xs font-semibold text-ink/70 transition hover:bg-indigo-600 hover:text-white"
                   >
                     {g.label}
@@ -552,7 +544,7 @@ export default async function Home() {
                 icon: Sparkles,
                 d: "Open now",
                 t: "Registrations, slot booking & free mock tests",
-                x: `Register for ${fee} and start practising immediately.`,
+                x: `Practise for free before you register.`,
               },
               ...(price.offerLive
                 ? [

@@ -1,5 +1,5 @@
 import { BadgeCheck, Search, ShieldX } from "lucide-react";
-import type { Metadata } from "next";
+import { seo } from "@/lib/seo";
 import { requestNow } from "@/lib/now";
 import { Suspense } from "react";
 import { Card, Eyebrow, btn, cn, inputCls } from "@/components/ui";
@@ -8,11 +8,7 @@ import { gradeLabel } from "@/lib/exam/papers";
 import { AWARD_META } from "@/lib/format";
 import { certificateByNo, resultsLive } from "@/lib/results";
 
-export const metadata: Metadata = {
-  title: "Verify a certificate",
-  description: "Check that a Kudos Cup certificate is genuine by its certificate number or QR code.",
-  alternates: { canonical: "/verify" },
-};
+export const metadata = seo("/verify");
 
 export default function VerifyPage({ searchParams }: PageProps<"/verify">) {
   return (

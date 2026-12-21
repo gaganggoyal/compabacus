@@ -17,10 +17,10 @@ export async function bookedCounts() {
   return map;
 }
 
-/** The same counts for public pages, refreshed every minute so busy pages stay fast. `asOf` is when they were counted. */
+/** The same counts for public pages, refreshed every five minutes so busy pages stay fast. `asOf` is when they were counted. */
 export async function availabilitySnapshot() {
   "use cache";
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 });
+  cacheLife({ stale: 30, revalidate: 300, expire: 3600 });
   return { counts: await bookedCounts(), asOf: Date.now() };
 }
 
