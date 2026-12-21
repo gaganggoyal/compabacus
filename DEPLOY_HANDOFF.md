@@ -13,7 +13,7 @@ git rev-parse HEAD
 for rev in HEAD d227df3 1ee2c22; do git archive --format=tar -o "/tmp/kudos-$rev.tar" "$rev"; done
 ```
 
-Use the existing Node/npm installation (tested Node 20.20.2), Bash, sudo, tar, rsync, curl, systemd and the SQLite CLI (`apt-get install sqlite3` if missing). No new runtime system fonts or required environment variables. Preserve the service user's mode-600 `.env.production.local`, including `SESSION_SECRET`, UPI and email settings. Keep `EXAM_TEST_MODE=false`.
+Use the existing Node/npm installation (tested Node 20.20.2), Bash, sudo, tar, rsync, curl, systemd and the SQLite CLI (`apt-get install sqlite3` if missing). No new runtime system fonts or required environment variables. Preserve the service user's mode-600 `.env.production.local`, including `SESSION_SECRET`, UPI and email settings. Keep `EXAM_TEST_MODE=false`. Keep the systemd drop-in `/etc/systemd/system/kudoscup.service.d/route-cache.conf` (`ReadWritePaths=-/var/www/kudoscup/.next/server/route-cache`). Next 16 persists ISR entries there; the rest of `.next/server` stays read-only. Every build wipes `.next`, so `build_restart` recreates the folder before the restart. Without it Next falls back to memory and logs `Failed to update prerender cache`.
 
 `npm ci --include=dev` installs Drizzle Kit, the test tools, Fontsource Bricolage Grotesque and Plus Jakarta Sans, `@pdf-lib/fontkit`, `regenerator-runtime` and ten Noto Sans families. Keep `node_modules/@fontsource/noto-sans*/files/*-400-normal.woff` on disk. The release uses Webpack and checks both certificate traces during `postbuild`. Historical revisions use their original Turbopack scripts.
 
@@ -41,7 +41,7 @@ check_db() {
 }
 build_restart() {
   as_app npm run build
-  install -d -o kudoscup -g kudoscup "$app/.next/cache"
+  install -d -o kudoscup -g kudoscup "$app/.next/cache" "$app/.next/server/route-cache"
   systemctl reset-failed kudoscup || true
   systemctl restart kudoscup
   curl -fsS --retry 15 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:3400/

@@ -55,8 +55,11 @@ LockPersonality=true
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 
 ; The SQLite database (+ WAL files) lives in /var/lib/kudoscup; Next.js writes
-; its runtime cache under .next/cache.
-ReadWritePaths=/var/lib/kudoscup /var/www/kudoscup/.next/cache
+; its runtime cache under .next/cache and persists ISR entries in
+; .next/server/route-cache. The compiled code in the rest of .next/server stays
+; read-only. "-" skips the folder if missing, so a wiped .next cannot block startup.
+; (On the VPS this extra path is the drop-in kudoscup.service.d/route-cache.conf.)
+ReadWritePaths=/var/lib/kudoscup /var/www/kudoscup/.next/cache -/var/www/kudoscup/.next/server/route-cache
 
 [Install]
 WantedBy=multi-user.target
