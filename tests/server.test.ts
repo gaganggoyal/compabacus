@@ -128,6 +128,57 @@ test("late approval ranks earlier submission first, updates certificates and log
   assert.equal(second?.award, "runner_up_1");
   assert.ok((await db.query.settings.findMany()).some((s) => s.key.startsWith("admin:payment-rerank")));
 });
+test("results night: a burst of views ranks once and an issued certificate number never changes", async () => {
+  const { computeResults, rankAllAttempts, resultsLive } = load("@/lib/results") as typeof import("@/lib/results");
+  await db.insert(schema.attempts).values({
+    ...attempt,
+    id: "4",
+    registrationId: "4",
+    status: "submitted",
+    score: 4,
+    maxScore: 5,
+    submittedAt: now,
+    timeTakenMs: 20000,
+  });
+  await db.run("CREATE TABLE cert_changes (id TEXT, old TEXT, new TEXT)");
+  // Every ranking run stamps results_computed_at once, so this counts the runs that really reached the database.
+  await db.run("CREATE TABLE stamps (at TEXT)");
+  await db.run(
+    "CREATE TRIGGER stamped AFTER UPDATE ON settings WHEN new.key = 'results_computed_at' AND new.value <> '0' BEGIN INSERT INTO stamps VALUES (new.value); END",
+  );
+  const runs = async () => (await db.all<{ n: number }>("SELECT count(*) n FROM stamps"))[0].n;
+  await db.run(
+    "CREATE TRIGGER cert_changed AFTER UPDATE OF cert_no ON attempts WHEN old.cert_no IS NOT new.cert_no BEGIN INSERT INTO cert_changes VALUES (old.id, old.cert_no, new.cert_no); END",
+  );
+  const certs = async () => Object.fromEntries((await db.query.attempts.findMany()).filter((a) => a.rank).map((a) => [a.id, a.certNo]));
+  const rewritten = async () => (await db.all<{ n: number }>("SELECT count(*) n FROM cert_changes WHERE old IS NOT NULL"))[0].n;
+
+  // Midnight: every first view finds the results stale. One run serves them all.
+  await db.update(schema.settings).set({ value: "0" }).where(eq(schema.settings.key, "results_computed_at"));
+  const at = Date.now();
+  assert.deepEqual(await Promise.all(Array.from({ length: 25 }, () => resultsLive(at))), Array(25).fill(true));
+  assert.equal(await runs(), 1);
+  const issued = await certs();
+  assert.deepEqual(Object.keys(issued).sort(), ["1", "2", "4"]);
+  assert.ok(Object.values(issued).every(Boolean));
+
+  // Admin re-runs during a run: the current run plus one shared fresh run.
+  await Promise.all(Array.from({ length: 10 }, () => computeResults()));
+  assert.equal(await runs(), 3);
+
+  // Two runs that overlap (as two processes would) both read attempt 4 without a number. The first write wins.
+  await db.update(schema.attempts).set({ certNo: null }).where(eq(schema.attempts.id, "4"));
+  await db.run("DELETE FROM cert_changes");
+  await Promise.all([rankAllAttempts(), rankAllAttempts()]);
+  const fresh = await db.all<{ n: number }>("SELECT count(*) n FROM cert_changes WHERE id = '4' AND old IS NULL");
+  assert.equal(fresh[0].n, 1);
+  assert.equal(await rewritten(), 0);
+  const later = await certs();
+  assert.equal(later["1"], issued["1"]);
+  assert.equal(later["2"], issued["2"]);
+  await db.run("DROP TRIGGER cert_changed");
+  await db.run("DROP TRIGGER stamped");
+});
 test("Hindi, Punjabi, Tamil and Bengali names embed shaped Noto subsets in PDF", async () => {
   const data = await renderCertificate({
     ...common,
